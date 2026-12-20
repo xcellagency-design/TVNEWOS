@@ -1,0 +1,67 @@
+/* Built for the Tizen 4.0 engine (Chromium 56): no CSS grid, no flex gap,
+   no blur. Only transform and opacity are animated, to stay fast. */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; background: #0b0f17; overflow: hidden; }
+body { font-family: 'SamsungOne', 'Helvetica Neue', Arial, sans-serif; color: #eef1f6; }
+
+#stage {
+  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0; overflow: hidden;
+  background: linear-gradient(160deg, #141b2b 0%, #0b0f17 55%, #07090e 100%);
+}
+
+#top { position: absolute; left: 96px; right: 96px; top: 64px; height: 250px; }
+#clockbox { position: absolute; left: 0; top: 0; }
+#clock { font-size: 150px; font-weight: 200; line-height: 160px; letter-spacing: -4px; }
+#clock small { font-size: 48px; font-weight: 400; letter-spacing: 0; margin-left: 14px; color: #9aa6ba; }
+#date { font-size: 34px; color: #9aa6ba; margin-top: 4px; }
+#rightbox { position: absolute; right: 0; top: 14px; text-align: right; }
+#brand { font-size: 30px; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; color: #ffb454; }
+#weather { font-size: 34px; color: #eef1f6; margin-top: 22px; }
+#weather .temp { font-size: 76px; font-weight: 200; display: block; line-height: 84px; }
+#weather .muted { color: #9aa6ba; font-size: 28px; }
+
+#rows { position: absolute; left: 0; right: 0; top: 340px; }
+.row { height: 232px; position: relative; }
+.row h3 { position: absolute; left: 96px; top: 0; font-size: 24px; font-weight: 600;
+  letter-spacing: 3px; text-transform: uppercase; color: #6f7b90; }
+.track { position: absolute; left: 96px; top: 44px; white-space: nowrap;
+  transition: transform .18s ease-out; }
+
+.tile {
+  display: inline-block; vertical-align: top; position: relative;
+  width: 264px; height: 150px; margin-right: 24px; border-radius: 14px;
+  background: #1b2434; border: 4px solid transparent; overflow: hidden;
+  transition: transform .14s ease-out; white-space: normal;
+}
+.tile .ico { position: absolute; left: 0; top: 0; width: 100%; height: 100px;
+  text-align: center; line-height: 100px; font-size: 54px; font-weight: 700; color: #fff; }
+.tile .ico img { max-width: 150px; max-height: 76px; vertical-align: middle; }
+.tile .lbl { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 30px;
+  font-size: 24px; line-height: 30px; text-align: center; color: #c9d1de;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.tile.focus { border-color: #ffb454; transform: scale(1.09); background: #243049; z-index: 2; }
+.tile.focus .lbl { color: #fff; }
+
+#hint { position: absolute; left: 96px; bottom: 34px; font-size: 22px; color: #56607a; }
+
+.hidden { display: none; }
+
+#settings { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: rgba(5, 7, 11, .86); }
+#panel { position: absolute; right: 0; top: 0; width: 820px; height: 100%;
+  background: #121927; padding: 70px 60px; border-left: 2px solid #232d42; }
+#panel h2 { font-size: 52px; font-weight: 300; margin-bottom: 36px; }
+.opt { position: relative; height: 92px; line-height: 84px; padding: 0 28px; margin-bottom: 14px;
+  border-radius: 12px; background: #1b2434; border: 4px solid transparent; font-size: 30px; }
+.opt .val { position: absolute; right: 28px; top: 0; color: #ffb454; max-width: 400px;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.opt.focus { border-color: #ffb454; background: #243049; }
+.opt input { position: absolute; right: 20px; top: 14px; width: 400px; height: 56px;
+  font-size: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: #fff; color: #111; }
+.note { margin-top: 26px; font-size: 22px; color: #6f7b90; line-height: 32px; }
+
+#saver { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
+#saverbox { position: absolute; left: 200px; top: 300px; transition: transform 3s ease-in-out; }
+#saverclock { font-size: 190px; font-weight: 200; color: #8b93a3; line-height: 200px; }
+#saverdate { font-size: 38px; color: #4e5668; }
