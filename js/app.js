@@ -23,7 +23,12 @@
     if (text !== undefined) { e.textContent = text; }
     return e;
   }
-  function mark(node, on) { if (node) { node.classList[on ? 'add' : 'remove']('on'); } }
+  function mark(node, on) {
+    if (!node) { return; }
+    node.classList[on ? 'add' : 'remove']('on');
+    var logo = node.querySelector('.logo');        // the chosen app shows its own colour
+    if (logo) { logo.style.fill = on ? node.getAttribute('data-tint') : ''; }
+  }
   function clamp(n, lo, hi) { return Math.max(lo, Math.min(hi, n)); }
 
   var toastTimer;
@@ -49,7 +54,7 @@
 
   /* ---------- time and scenery ---------- */
   function two(n) { return n < 10 ? '0' + n : '' + n; }
-  var clockShown = '';
+  var clockShown = '', saverOn = false;
   function tick() {
     var d = new Date(), h = d.getHours(), m = two(d.getMinutes());
     var time = S.clock24 ? two(h) + ':' + m : (h % 12 || 12) + ':' + m;
@@ -60,13 +65,11 @@
       if (!S.clock24) { $('clock').appendChild(el('span', '', h < 12 ? 'AM' : 'PM')); }
     }
     $('date').textContent = date;
-    $('saverclock').textContent = time;
-    $('saverdate').textContent = date;
     var scene = S.scenery;
     if (scene === 'auto') {
       scene = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
     }
-    var look = scene + (S.motion ? '' : ' still');
+    var look = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + airClass;
     if ($('stage').className !== look) { $('stage').className = look; }
   }
 
@@ -82,12 +85,15 @@
   }
 
   /* ---------- weather (open-meteo.com, free, no key) ---------- */
-  var weatherText = '', weatherRun = 0;
-  function sky(c) {
-    return c === 0 ? 'clear' : c <= 2 ? 'partly cloudy' : c === 3 ? 'cloudy' : c <= 48 ? 'foggy' :
-      c <= 57 ? 'drizzle' : c <= 67 ? 'rain' : c <= 77 ? 'snow' : c <= 82 ? 'showers' :
-      c <= 86 ? 'snow showers' : 'thunderstorms';
+  var weatherText = '', weatherRun = 0, airClass = '', forecast = null;
+  function sky(c) {                                // [words, glyph, what the scenery shows]
+    return c <= 1 ? ['clear', 'sun', ''] : c === 2 ? ['partly cloudy', 'part', ' few'] :
+      c === 3 ? ['cloudy', 'cloud', ' many'] : c <= 48 ? ['foggy', 'fog', ' fog'] :
+      c <= 57 ? ['drizzle', 'rain', ' many rain'] : c <= 67 ? ['rain', 'rain', ' many rain'] :
+      c <= 77 ? ['snow', 'snow', ' many snow'] : c <= 82 ? ['showers', 'rain', ' many rain'] :
+      c <= 86 ? ['snow showers', 'snow', ' many snow'] : ['thunderstorms', 'storm', ' many rain'];
   }
+  function degrees(n) { return String(Math.round(n)).replace('-', '−') + '°'; }
   function getJSON(url, done) {
     var x = new XMLHttpRequest();
     x.open('GET', url, true);
@@ -103,19 +109,24 @@
   function setWeather(text) { weatherText = text; $('weather').textContent = text; }
   function loadWeather() {
     var run = ++weatherRun, units = S.units;
-    if (!S.city) { setWeather('Add your city for weather'); return; }
+    if (!S.city) { forecast = null; airClass = ''; tick(); setWeather('Add your city for weather'); return; }
     if (!weatherText || weatherText.indexOf('°') < 0) { setWeather('Checking the weather'); }
     getJSON('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(S.city), function (g) {
       if (run !== weatherRun) { return; }
       if (!g) { setWeather('No weather, check the internet'); return; }
       if (!g.results || !g.results.length) { setWeather('Can’t find “' + S.city + '”'); return; }
       var p = g.results[0];
-      getJSON('https://api.open-meteo.com/v1/forecast?current_weather=true&latitude=' + p.latitude +
+      getJSON('https://api.open-meteo.com/v1/forecast?current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min' +
+        '&timezone=auto&forecast_days=5&latitude=' + p.latitude +
         '&longitude=' + p.longitude + (units === 'F' ? '&temperature_unit=fahrenheit' : ''), function (f) {
         if (run !== weatherRun) { return; }
         var w = f && f.current_weather;
-        setWeather(w ? String(Math.round(w.temperature)).replace('-', '−') + '° and ' + sky(w.weathercode) + ' in ' + p.name
-          : 'No weather, check the internet');
+        if (!w) { setWeather('No weather, check the internet'); return; }
+        var now = sky(w.weathercode);
+        forecast = f.daily || null;
+        airClass = now[2];
+        tick();
+        setWeather(degrees(w.temperature) + ' and ' + now[0] + ' in ' + p.name);
       });
     });
   }
@@ -140,16 +151,37 @@
   }
 
   /* ---------- tiles ---------- */
+  var LOGOS = window.NEWOS_LOGOS || {};
+  // our own simple drawings, for things that have no brand
+  var DRAWN = {
+    allapps: 'M3 3h5v5H3zM9.5 3h5v5h-5zM16 3h5v5h-5zM3 9.5h5v5H3zM9.5 9.5h5v5h-5zM16 9.5h5v5h-5zM3 16h5v5H3zM9.5 16h5v5h-5zM16 16h5v5h-5z',
+    gallery: 'M2 4h20v16H2zM4 6v9l4.5-4.5 4 4 3-3L20 16V6zM15.5 7.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z',
+    internet: 'M12 1.5a10.5 10.5 0 1 0 0 21 10.5 10.5 0 0 0 0-21zm-1 2.300V11H7.600c.2-3.600 1.5-6.300 3.400-7.200zm2 0c1.900.9 3.200 3.600 3.400 7.200H13zM7.300 4.900C6.300 6.5 5.700 8.600 5.600 11h-2a8.5 8.5 0 0 1 3.700-6.100zm9.400 0a8.5 8.5 0 0 1 3.700 6.100h-2c-.1-2.400-.7-4.5-1.700-6.100zM3.600 13h2c.1 2.400.7 4.5 1.700 6.100A8.5 8.5 0 0 1 3.600 13zm4 0H11v7.200c-1.900-.9-3.200-3.600-3.400-7.200zm5.400 0h3.400c-.2 3.600-1.5 6.300-3.400 7.200zm5.400 0h2a8.5 8.5 0 0 1-3.700 6.100c1-1.600 1.600-3.700 1.700-6.100z'
+  };
+  function logoFor(name) {
+    var k = name.toLowerCase().replace(/[^a-z0-9+]/g, '');
+    return LOGOS.hasOwnProperty(k) ? LOGOS[k] : DRAWN.hasOwnProperty(k) ? ['#101010', DRAWN[k]] : null;
+  }
+  function solid(face) {                           // a slab: front, top, two sides, and its light on the ground
+    var t = el('div', 'tile');
+    t.appendChild(face);
+    ['top', 'side l', 'side r', 'floor'].forEach(function (c) { t.appendChild(el('div', c)); });
+    return t;
+  }
   function makeTile(name, icon) {
-    var t = el('div', 'tile'), face = el('div', 'face');
+    var face = el('div', 'face'), logo = logoFor(name), t;
     face.appendChild(el('div', 'word', name));
-    if (icon) {
+    t = solid(face);
+    if (logo) {
+      t.classList.add('has-logo');
+      if (/^(TED|Tubi|Plex|Apple TV)$/i.test(name)) { t.classList.add('wordmark'); }   // the logo is the name
+      t.setAttribute('data-tint', logo[0]);
+      face.insertAdjacentHTML('afterbegin', '<svg class="logo" viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + logo[1] + '"/></svg>');
+    } else if (icon) {                             // no logo of ours, so use the picture the TV has
       var img = new Image();
       img.onload = function () { t.classList.add('pic'); face.insertBefore(img, face.firstChild); };
       img.src = icon.charAt(0) === '/' ? 'file://' + icon : icon;
     }
-    t.appendChild(face);
-    ['top', 'side l', 'side r', 'floor'].forEach(function (c) { t.appendChild(el('div', c)); });
     return t;
   }
 
@@ -185,13 +217,25 @@
     w.id = 'weather';
     bar.appendChild(w); bar.appendChild(s);
     zones.top = [
-      { node: w, open: function () { openSettings('city'); } },
+      { node: w, open: function () { if (forecast) { openForecast(); } else { openSettings('city'); } } },
       { node: s, open: function () { openSettings(); } }
     ];
+  }
+  function rise() {                                // new slabs lie flat, then stand up one after another
+    zones.apps.forEach(function (item, i) {
+      item.node.style.transform = 'translate3d(' + (i - (zones.apps.length - 1) / 2) * 276 +
+        'px,120px,-60px) rotateY(0deg) rotateX(80deg)';
+      item.node.style.opacity = 0;
+      item.node.style.transitionDelay = Math.min(i, 6) * 45 + 'ms';
+    });
+    $('apps').offsetHeight;                        // apply the start position before moving
+    var made = zones.apps;
+    setTimeout(function () { made.forEach(function (item) { item.node.style.transitionDelay = ''; }); }, 700);
   }
   function buildShelf() {
     var track = $('apps');
     track.textContent = '';
+    showingDays = false;
     zones.apps = [];
     pinnedIds().forEach(function (id) {
       var a = appById(id);
@@ -205,6 +249,49 @@
     zones.apps.push({ node: all, open: openLibrary });
     shelfPos = clamp(shelfPos, 0, zones.apps.length - 1);
     if (at.zone === 'apps') { at.i = shelfPos; }
+    rise();
+  }
+  var GLYPHS = {
+    sun: 'M12 7.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.4 1.4M17.6 17.6 19 19M19 5l-1.4 1.4M6.4 17.6 5 19',
+    part: 'M8 3v1.5M2.5 9H4M4 5l1 1M12 5l-1 1M5.3 10.5a3 3 0 0 1 5.4-2.3M9 20h8a4 4 0 0 0 .5-8 5.5 5.5 0 0 0-10.4 1.200A3.5 3.5 0 0 0 9 20z',
+    cloud: 'M7 18h10a4.5 4.5 0 0 0 .6-9A6 6 0 0 0 6.200 10.200 4 4 0 0 0 7 18z',
+    fog: 'M4 8h13M7 12h13M3 16h14M9 20h9',
+    rain: 'M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7a3.5 3.5 0 0 0 0 7M8 17.5 7 21M12.5 17.5l-1 3.5M17 17.5 16 21',
+    snow: 'M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7a3.5 3.5 0 0 0 0 7M8 18v.1M12 20v.1M16 18v.1M8 21.5v.1M16 21.5v.1',
+    storm: 'M7 14h10a4 4 0 0 0 .5-8A5.5 5.5 0 0 0 7 7a3.5 3.5 0 0 0 0 7M13 12l-3 5h4l-3 5'
+  };
+  var showingDays = false;
+  function openForecast() {                        // the coming days take the apps' place on the shelf
+    var track = $('apps');
+    track.textContent = '';
+    showingDays = true;
+    zones.apps = forecast.time.map(function (day, i) {
+      var p = day.split('-'), s = sky(forecast.weathercode[i]), face = el('div', 'face');
+      face.appendChild(el('div', 'day-name', i ? DAYS[new Date(p[0], p[1] - 1, p[2]).getDay()] : 'Today'));
+      var temp = el('div', 'day-temp', degrees(forecast.temperature_2m_max[i]));
+      temp.appendChild(el('span', '', degrees(forecast.temperature_2m_min[i])));
+      face.appendChild(temp);
+      face.appendChild(el('div', 'day-sky', s[0].charAt(0).toUpperCase() + s[0].slice(1)));
+      face.insertAdjacentHTML('beforeend', '<svg class="glyph" viewBox="0 0 24 24"><path d="' + GLYPHS[s[1]] + '"/></svg>');
+      var t = solid(face);
+      track.appendChild(t);
+      return { node: t, open: closeForecast };
+    });
+    var city = makeTile('Change city');
+    track.appendChild(city);
+    zones.apps.push({ node: city, open: function () { closeForecast(); openSettings('city'); } });
+    $('sites').className = 'hidden';
+    at = { zone: 'apps', i: 0 };
+    shelfPos = shelfFirst = 0;
+    rise();
+    paintHome();
+  }
+  function closeForecast() {
+    $('sites').className = '';
+    shelfPos = 0;
+    at = { zone: 'apps', i: 0 };
+    buildShelf();
+    paintHome();
   }
   function buildSites() {
     zones.sites = (CONFIG.favourites || []).map(function (f) {
@@ -226,7 +313,7 @@
       var back = d * d * 10, z = back + (on ? 110 : 0);
       var hold = (1400 - z) / (1400 - back);       // keeps a slab in its place on screen as it steps forward
       item.node.style.transform = 'translate3d(' + (d * 276 * hold).toFixed(1) + 'px,' +
-        (on ? (343 * (hold - 1)).toFixed(1) : 0) + 'px,' + z + 'px) rotateY(' + (-d * (on ? 5 : 8)) + 'deg)';
+        (on ? (343 * (hold - 1)).toFixed(1) : 0) + 'px,' + z + 'px) rotateY(' + (-d * (on ? 5 : 8)) + 'deg) rotateX(0deg)';
       item.node.style.opacity = Math.abs(d) > 4 ? 0 : 1;
     });
     if (at.zone === 'apps') { camera((shelfFirst + mid - at.i) * 36, 0, 0); }
@@ -242,6 +329,7 @@
   }
   function homeKey(k) {
     var list = zones[at.zone];
+    if (showingDays && k !== KEY.LEFT && k !== KEY.RIGHT) { closeForecast(); return; }
     if (k === KEY.LEFT || k === KEY.RIGHT) { at.i = clamp(at.i + (k === KEY.LEFT ? -1 : 1), 0, list.length - 1); }
     else if (k === KEY.UP || k === KEY.DOWN) {
       var z = ORDER[ORDER.indexOf(at.zone) + (k === KEY.UP ? -1 : 1)];
@@ -304,7 +392,7 @@
   function step(list, value, d) { return list[(list.indexOf(value) + d + list.length) % list.length]; }
   var OPTIONS = [
     { label: 'Name', text: 'name', hint: 'What your TV calls itself on the home screen.', after: function () { buildTop(); } },
-    { label: 'City', text: 'city', hint: 'Used for the weather on the home screen.', after: function () { setWeather(''); loadWeather(); } },
+    { label: 'City', text: 'city', hint: 'Used for the weather on the home screen.', after: function () { forecast = null; airClass = ''; tick(); setWeather(''); loadWeather(); } },
     { label: 'Temperature', value: function () { return S.units === 'C' ? 'Celsius' : 'Fahrenheit'; },
       change: function () { S.units = S.units === 'C' ? 'F' : 'C'; setWeather(''); loadWeather(); } },
     { label: 'Clock', value: function () { return S.clock24 ? '24-hour' : '12-hour'; },
@@ -312,7 +400,7 @@
     { label: 'Scenery', hint: 'Dawn, day, dusk and night can change with the clock, or stay on the one you like.',
       value: function () { return SCENE_NAMES[S.scenery]; },
       change: function (d) { S.scenery = step(SCENES, S.scenery, d); tick(); } },
-    { label: '3D motion', hint: 'Turn this off if moving around feels slow on your TV.',
+    { label: '3D motion', hint: 'Moving camera, rain and snow. Turn this off if your TV feels slow.',
       value: function () { return S.motion ? 'On' : 'Off'; },
       change: function () { S.motion = !S.motion; tick(); camera(-130, 0, .12); } },
     { label: 'Screensaver', value: function () { return S.saverMinutes ? 'After ' + S.saverMinutes + ' minutes' : 'Off'; },
@@ -392,13 +480,15 @@
   }
 
   /* ---------- screensaver ---------- */
-  var saverOn = false, lastKey = Date.now();
-  function drift() {
-    $('saverbox').style.transform = 'translate(' + Math.floor(Math.random() * 1000) + 'px,' +
-      Math.floor(Math.random() * 640 - 200) + 'px)';
+  var lastKey = Date.now();
+  function drift() { camera(Math.random() * 200 - 100, Math.random() * 60 - 20, .04 + Math.random() * .14); }
+  function showSaver() { saverOn = true; tick(); drift(); }
+  function hideSaver() {
+    if (!saverOn) { return; }
+    saverOn = false;
+    tick();
+    if (screen === 'settings') { camera(-130, 0, .12); } else { paintHome(); }
   }
-  function showSaver() { saverOn = true; $('saver').className = ''; drift(); }
-  function hideSaver() { saverOn = false; $('saver').className = 'hidden'; }
 
   /* ---------- remote control ---------- */
   var screen = 'home', okTimer = null, okDown = false, swallow = false;
@@ -472,7 +562,7 @@
     $('stage').style.transform = 'scale(' + Math.min(window.innerWidth / 1920, window.innerHeight / 1080) + ')';
   }
   window.addEventListener('resize', fit);
-  fit(); tick(); camera(0, 70, .35); buildTop(); buildSites(); loadWeather(); loadApps();
+  fit(); camera(0, 70, .35); tick(); buildTop(); buildSites(); loadWeather(); loadApps();
   setInterval(function () {
     tick();
     if (saverOn) { drift(); }

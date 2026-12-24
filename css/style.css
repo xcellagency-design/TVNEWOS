@@ -10,7 +10,6 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 #stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
   transform-origin: 0 0; overflow: hidden; }
 #world { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
-#saver { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 .hidden { display: none !important; }
 
 /* ---------- scenery ---------- */
@@ -21,6 +20,34 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
   letter-spacing: -22px; transform-origin: 876px 346px; }
 #clock span { display: inline-block; vertical-align: top; margin: 84px 0 0 52px; font-size: 76px; line-height: 76px;
   font-weight: 600; letter-spacing: 0; text-shadow: none; }
+
+/* ---------- live weather: tiling textures that slide by exactly one tile ---------- */
+.air { display: none; left: -140px; overflow: hidden; width: 2200px; }
+.air i { position: absolute; left: 0; top: 0; will-change: transform; animation: slide 150s linear infinite; }
+.clouds { top: 40px; height: 520px; transform-origin: 1100px 560px; }
+.clouds i { width: 4120px; height: 520px; }
+.mist { height: 300px; transform-origin: 1100px 0; }
+.mist i { width: 4120px; height: 300px; background: url(../img/mist.webp); }
+.m1 { top: 530px; }  .m2 { top: 640px; }
+.m1 i { animation-duration: 110s; }  .m2 i { animation-duration: 70s; }
+.fall { top: 0; height: 1180px; transform-origin: 1100px 600px; }
+.fall i { width: 2200px; height: 2140px; top: -960px; animation-name: fall; }
+@keyframes slide { to { transform: translate3d(-1920px,0,0); } }
+@keyframes fall { to { transform: translate3d(0,960px,0); } }
+@keyframes drift { 50% { transform: translate3d(36px,480px,0); } to { transform: translate3d(0,960px,0); } }
+.few .clouds, .many .clouds, .fog .mist, .rain .fall, .snow .fall { display: block; }
+.many .sky:after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
+  background: rgba(74,82,102,.62); }          /* an overcast sky loses its colour */
+.night.many .sky:after { background: rgba(16,22,36,.6); }
+.few .clouds i { background: url(../img/clouds-few.webp); }
+.many .clouds i { background: url(../img/clouds-many.webp); }
+.rain .far i { background: url(../img/rain-far.webp); animation-duration: 1.5s; }
+.rain .near i { background: url(../img/rain-near.webp); animation-duration: .8s; }
+.snow .far i { background: url(../img/snow-far.webp); animation: drift 26s linear infinite; }
+.snow .near i { background: url(../img/snow-near.webp); animation: drift 12s linear infinite; }
+.night .clouds { opacity: .3; }  .night .mist { opacity: .25; }  .dusk .clouds, .dawn .clouds { opacity: .75; }
+.still .fall, .still.fog .mist i, .still .clouds i { animation: none; }
+.still .fall { display: none; }
 
 /* Each scene brings its own surfaces: slab front, top and sides, page colour, clock depth. */
 .dawn .sky { background-image: url(../img/dawn-sky.jpg); }
@@ -96,12 +123,25 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
   max-height: 76px; overflow: hidden; }
 .face img { position: absolute; left: 50%; top: 50%; max-width: 100%; max-height: 100%;
   transform: translate(-50%, -50%); }
+.logo { position: absolute; left: 50%; top: 26px; width: 58px; height: 58px; margin-left: -29px; fill: #fff; }
+.tile.has-logo .word { top: auto; bottom: 14px; transform: none; font-size: 25px; line-height: 32px; max-height: 32px;
+  white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
+.tile.wordmark .word { display: none; }
+.tile.wordmark .logo { width: 116px; height: 116px; margin-left: -58px; top: 15px; }
+.day-name { position: absolute; left: 20px; top: 14px; font-size: 28px; line-height: 36px; font-weight: 600; }
+.day-temp { position: absolute; left: 20px; bottom: 44px; font-size: 44px; line-height: 48px; font-weight: 600; }
+.day-temp span { font-size: 28px; font-weight: 400; margin-left: 12px; opacity: .8; }
+.day-sky { position: absolute; left: 20px; bottom: 12px; font-size: 23px; line-height: 28px; }
+.tile .glyph { position: absolute; right: 16px; top: 14px; width: 54px; height: 54px; fill: none; stroke: #fff;
+  stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.tile.on .glyph { stroke: #101010; }
 .tile.pic .face .word { top: auto; bottom: 0; left: 0; right: 0; transform: none; opacity: 0;
   background: #fff; color: #101010; font-size: 24px; line-height: 36px; max-height: 36px;
   white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
 
 /* ---------- focus: the chosen item turns white and steps forward ---------- */
 #stage .tile.on .face { background: #fff; color: #101010; }
+.tile.on .logo { fill: #101010; }
 #stage .tile.on .top { background: #f1eef4; }
 #stage .tile.on .side { background: #b9b4c4; }
 #stage .tile.on .floor { opacity: 1; background: linear-gradient(rgba(255,255,255,.3), rgba(255,255,255,0)); }
@@ -159,11 +199,10 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
   background: #fff; color: #101010; outline: 0; }
 #opthint { position: absolute; left: 72px; right: 72px; bottom: 64px; font-size: 26px; line-height: 36px; opacity: .75; }
 
-/* ---------- screensaver ---------- */
-#saver { background: #000; }
-#saverbox { position: absolute; left: 96px; top: 260px; color: #8d95a3; transition: transform 4s ease-in-out; }
-#saverclock { font-size: 220px; line-height: 220px; font-weight: 600; letter-spacing: -9px; }
-#saverdate { font-size: 38px; margin: 10px 0 0 8px; color: #6b7280; }
+/* ---------- screensaver: the interface leaves and the camera wanders ---------- */
+#home, #library, #settings { transition: opacity .8s; }
+.resting #home, .resting #library, .resting #settings { opacity: 0; }
+.resting #world > div { transition: transform 11s ease-in-out; }
 
 /* ---------- short messages ---------- */
 #toast { position: absolute; left: 50%; bottom: 72px; padding: 0 36px; height: 76px; line-height: 76px;

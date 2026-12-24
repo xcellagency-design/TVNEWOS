@@ -9,7 +9,9 @@ It runs as a full-screen app on top of Samsung's system. It does not replace the
 
 - A layered 3D landscape that follows the time of day: dawn, day, dusk and night. The view
   shifts as you move, and the clock stands behind the mountains
-- Clock, date and weather (weather comes from open-meteo.com, no account needed)
+- Live weather: rain, snow, clouds and mist appear in the landscape, and choosing the weather
+  shows five days on the shelf (from open-meteo.com, no account needed)
+- A screensaver that hides the interface and glides slowly through the landscape
 - A curved shelf of solid 3D slabs with your apps, and an All apps page with everything installed on the TV
 - Links to websites, opened in the TV browser
 - Settings for name, city, temperature, clock, scenery, 3D motion and screensaver.
@@ -47,6 +49,8 @@ The Mac and the TV must be on the same Wi-Fi network.
 ## Change the defaults
 
 Edit `js/config.js` before installing: name, weather city, units, scenery, websites and the
-apps first placed on Home. `tools/make_scenery.py` redraws the backgrounds.
+apps first placed on Home. `tools/make_scenery.py` and
+`tools/make_weather.py` redraw the pictures.
 
+App logos come from Simple Icons (CC0); each brand owns its logo.
 The typeface is Bricolage Grotesque, under the SIL Open Font License (`fonts/LICENSE.txt`).
