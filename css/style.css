@@ -46,6 +46,15 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .snow .far i { background: url(../img/snow-far.webp); animation: drift 26s linear infinite; }
 .snow .near i { background: url(../img/snow-near.webp); animation: drift 12s linear infinite; }
 .night .clouds { opacity: .3; }  .night .mist { opacity: .25; }  .dusk .clouds, .dawn .clouds { opacity: .75; }
+.lid, .ground { display: none; }
+.rain .lid, .snow .lid, .rain .ground, .snow .ground { display: block; }
+.still .lid, .still .ground { display: none; }
+.lid { left: -140px; top: 0; width: 2200px; height: 250px; transform-origin: 1100px 600px; }
+.ground { left: 0; top: 880px; width: 1920px; height: 200px; }
+.dawn .lid { background-image: url(../img/dawn-lid.webp); }  .dawn .ground { background: linear-gradient(rgba(23,21,39,0), rgb(23,21,39) 45%); }
+.day .lid { background-image: url(../img/day-lid.webp); }  .day .ground { background: linear-gradient(rgba(10,35,37,0), rgb(10,35,37) 45%); }
+.dusk .lid { background-image: url(../img/dusk-lid.webp); }  .dusk .ground { background: linear-gradient(rgba(18,12,30,0), rgb(18,12,30) 45%); }
+.night .lid { background-image: url(../img/night-lid.webp); }  .night .ground { background: linear-gradient(rgba(3,6,13,0), rgb(3,6,13) 45%); }
 .still .fall, .still.fog .mist i, .still .clouds i { animation: none; }
 .still .fall { display: none; }
 
@@ -96,7 +105,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 
 /* ---------- home ---------- */
 #date { position: absolute; left: 96px; top: 72px; font-size: 38px; line-height: 64px; }
-#topbar { position: absolute; right: 72px; top: 72px; font-size: 32px; line-height: 64px; }
+#topbar { position: absolute; right: 72px; top: 72px; font-size: 36px; line-height: 64px; }
 #topbar .item { display: inline-block; height: 64px; padding: 0 24px; border-radius: 6px; margin-left: 8px; }
 #topbar .name { display: inline-block; padding: 0 24px; font-weight: 600; }
 
@@ -119,24 +128,24 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
   background: linear-gradient(rgba(0,0,0,.75), rgba(0,0,0,0));
   transform-origin: 50% 0; transform: rotateX(90deg); }
 .face .word { position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-50%);
-  font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: -.5px;
-  max-height: 76px; overflow: hidden; }
+  font-size: 38px; line-height: 42px; font-weight: 600; letter-spacing: -.5px;
+  max-height: 84px; overflow: hidden; }
 .face img { position: absolute; left: 50%; top: 50%; max-width: 100%; max-height: 100%;
   transform: translate(-50%, -50%); }
-.logo { position: absolute; left: 50%; top: 26px; width: 58px; height: 58px; margin-left: -29px; fill: #fff; }
-.tile.has-logo .word { top: auto; bottom: 14px; transform: none; font-size: 25px; line-height: 32px; max-height: 32px;
+.logo { position: absolute; left: 50%; top: 20px; width: 58px; height: 58px; margin-left: -29px; fill: #fff; }
+.tile.has-logo .word { top: auto; left: 8px; right: 8px; bottom: 12px; transform: none; font-size: 31px; line-height: 38px; max-height: 38px;
   white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
 .tile.wordmark .word { display: none; }
 .tile.wordmark .logo { width: 116px; height: 116px; margin-left: -58px; top: 15px; }
-.day-name { position: absolute; left: 20px; top: 14px; font-size: 28px; line-height: 36px; font-weight: 600; }
-.day-temp { position: absolute; left: 20px; bottom: 44px; font-size: 44px; line-height: 48px; font-weight: 600; }
-.day-temp span { font-size: 28px; font-weight: 400; margin-left: 12px; opacity: .8; }
-.day-sky { position: absolute; left: 20px; bottom: 12px; font-size: 23px; line-height: 28px; }
+.day-name { position: absolute; left: 18px; top: 9px; font-size: 31px; line-height: 36px; font-weight: 600; }
+.day-temp { position: absolute; left: 18px; bottom: 48px; font-size: 44px; line-height: 48px; font-weight: 600; }
+.day-temp span { font-size: 34px; font-weight: 400; margin-left: 12px; opacity: .8; }
+.day-sky { position: absolute; left: 18px; bottom: 10px; font-size: 30px; line-height: 36px; }
 .tile .glyph { position: absolute; right: 16px; top: 14px; width: 54px; height: 54px; fill: none; stroke: #fff;
   stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .tile.on .glyph { stroke: #101010; }
 .tile.pic .face .word { top: auto; bottom: 0; left: 0; right: 0; transform: none; opacity: 0;
-  background: #fff; color: #101010; font-size: 24px; line-height: 36px; max-height: 36px;
+  background: #fff; color: #101010; font-size: 30px; line-height: 42px; max-height: 42px;
   white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
 
 /* ---------- focus: the chosen item turns white and steps forward ---------- */
@@ -150,14 +159,14 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .item.on, .site.on, .opt.on { background: #fff; color: #101010; }
 
 /* ---------- home: websites ---------- */
-#sites { position: absolute; left: 72px; top: 976px; white-space: nowrap; font-size: 30px; line-height: 60px; }
+#sites { position: absolute; left: 72px; top: 976px; white-space: nowrap; font-size: 35px; line-height: 60px; }
 .site { display: inline-block; height: 60px; padding: 0 24px; border-radius: 6px; margin-right: 8px; }
 
 /* ---------- all apps ---------- */
 #library { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
 h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px; }
 #library h2 { position: absolute; left: 96px; top: 64px; }
-#libhint { position: absolute; right: 96px; top: 96px; font-size: 28px; opacity: .75; }
+#libhint { position: absolute; right: 96px; top: 92px; font-size: 32px; opacity: .85; }
 #libview { position: absolute; left: 0; top: 176px; width: 1920px; height: 904px; overflow: hidden;
   perspective: 1500px; perspective-origin: 960px 380px; }
 /* One tilting wall. Slab depth here is painted, not built, to keep the GPU load low. */
@@ -185,7 +194,7 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
 #edge { position: absolute; left: -12px; top: 0; width: 12px; height: 100%; }
 #settings h2 { margin: 0 24px 36px; }
 .opt { position: relative; height: 70px; line-height: 70px; padding: 0 24px; margin-bottom: 8px;
-  border-radius: 6px; font-size: 32px; }
+  border-radius: 6px; font-size: 36px; }
 .opt .val { position: absolute; right: 24px; top: 0; max-width: 430px; overflow: hidden;
   white-space: nowrap; text-overflow: ellipsis; opacity: .75; }
 .opt.on .val { opacity: 1; font-weight: 600; }
@@ -195,9 +204,9 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
   fill: none; stroke: #101010; stroke-width: 3; }
 .opt.on .arrow.r { margin-right: 0; }
 .opt input { position: absolute; right: 12px; top: 7px; width: 430px; height: 56px; padding: 0 18px;
-  font: 400 30px 'Bricolage', Arial, sans-serif; border: 3px solid #101010; border-radius: 4px;
+  font: 400 34px 'Bricolage', Arial, sans-serif; border: 3px solid #101010; border-radius: 4px;
   background: #fff; color: #101010; outline: 0; }
-#opthint { position: absolute; left: 72px; right: 72px; bottom: 64px; font-size: 26px; line-height: 36px; opacity: .75; }
+#opthint { position: absolute; left: 72px; right: 72px; bottom: 52px; font-size: 30px; line-height: 38px; opacity: .85; }
 
 /* ---------- screensaver: the interface leaves and the camera wanders ---------- */
 #home, #library, #settings { transition: opacity .8s; }
@@ -206,7 +215,7 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
 
 /* ---------- short messages ---------- */
 #toast { position: absolute; left: 50%; bottom: 72px; padding: 0 36px; height: 76px; line-height: 76px;
-  border-radius: 6px; background: #fff; color: #101010; font-size: 30px; font-weight: 600;
+  border-radius: 6px; background: #fff; color: #101010; font-size: 34px; font-weight: 600;
   white-space: nowrap; opacity: 0; transform: translate(-50%, 20px);
   transition: opacity .2s, transform .2s ease-out; z-index: 9; }
 #toast.show { opacity: 1; transform: translate(-50%, 0); }

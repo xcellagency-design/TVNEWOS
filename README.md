@@ -7,7 +7,7 @@ It runs as a full-screen app on top of Samsung's system. It does not replace the
 
 ## What it does
 
-- A layered 3D landscape that follows the time of day: dawn, day, dusk and night. The view
+- A layered 3D landscape that follows the real sunrise and sunset in your city. The view
   shifts as you move, and the clock stands behind the mountains
 - Live weather: rain, snow, clouds and mist appear in the landscape, and choosing the weather
   shows five days on the shelf (from open-meteo.com, no account needed)

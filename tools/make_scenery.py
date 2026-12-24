@@ -78,6 +78,13 @@ def scene(name):
     img += np.random.default_rng(1).normal(0, 2.4, (h, w, 1))      # hides banding on the panel
     small(img).save('img/%s-sky.jpg' % name, quality=88, optimize=True)
     flat = small(img)
+    # top strip of the overcast sky, fading out: it hides rain and snow behind the text
+    grey, much = ((16, 22, 36), .6) if name == 'night' else ((74, 82, 102), .62)
+    strip = np.asarray(flat.crop((0, 0, W, 250)), np.float32)
+    strip = strip * (1 - much) + np.array(grey) * much
+    fade = np.clip((250 - np.arange(250)) / 95, 0, 1)
+    fade = np.repeat((fade * fade * (3 - 2 * fade) * 255)[:, None], W, 1)
+    Image.fromarray(np.dstack([strip, fade]).astype(np.uint8)).save('img/%s-lid.webp' % name, quality=88, method=4)
     rng = np.random.default_rng(4)
     layers = 6
     for i in range(layers):

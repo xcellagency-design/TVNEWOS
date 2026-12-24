@@ -9,7 +9,7 @@
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
     'September', 'October', 'November', 'December'];
   var SCENES = ['auto', 'dawn', 'day', 'dusk', 'night'];
-  var SCENE_NAMES = { auto: 'Follows the time', dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
+  var SCENE_NAMES = { auto: 'Follows the sun', dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
   var SAVER_STEPS = [0, 2, 5, 10, 30];
   var HOLD_MS = 600, TILE_H = 188, COLS = 6;
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27,
@@ -44,7 +44,7 @@
   (function () {
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('newos') || '{}') || {}; } catch (e) { saved = {}; }
-    ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins'].forEach(function (k) {
+    ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins', 'sun'].forEach(function (k) {
       S[k] = saved.hasOwnProperty(k) ? saved[k] : CONFIG[k];
     });
     if (S.motion === undefined) { S.motion = true; }
@@ -54,6 +54,22 @@
 
   /* ---------- time and scenery ---------- */
   function two(n) { return n < 10 ? '0' + n : '' + n; }
+  /* S.sun holds one real sunrise and sunset. Counting in whole days from it keeps the
+     scenery right after a restart or without internet; it is refreshed with the weather. */
+  var MIN = 60000, DAY = 1440 * MIN;
+  function sunScene(now) {
+    if (!S.sun) { return ''; }
+    var light = S.sun.set - S.sun.rise, t = (((now - S.sun.rise) % DAY) + DAY) % DAY;   // time since sunrise
+    if (t >= DAY - 45 * MIN || t < 60 * MIN) { return 'dawn'; }
+    if (t >= light - 60 * MIN && t < light + 45 * MIN) { return 'dusk'; }
+    return t < light ? 'day' : 'night';
+  }
+  function readSun(f) {                            // the service gives the city's local time and its UTC offset
+    function ms(s) { return Date.parse(s + ':00Z') - f.utc_offset_seconds * 1000; }
+    var rise = ms(f.daily.sunrise[0]), set = ms(f.daily.sunset[0]), light = set - rise;
+    // near the poles there may be no sunrise at all
+    return light > 0 && light < DAY - 105 * MIN ? { rise: rise, set: set } : null;
+  }
   var clockShown = '', saverOn = false;
   function tick() {
     var d = new Date(), h = d.getHours(), m = two(d.getMinutes());
@@ -67,7 +83,8 @@
     $('date').textContent = date;
     var scene = S.scenery;
     if (scene === 'auto') {
-      scene = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
+      scene = sunScene(d.getTime()) ||              // no city yet: use typical hours
+        (h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night');
     }
     var look = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + airClass;
     if ($('stage').className !== look) { $('stage').className = look; }
@@ -109,14 +126,14 @@
   function setWeather(text) { weatherText = text; $('weather').textContent = text; }
   function loadWeather() {
     var run = ++weatherRun, units = S.units;
-    if (!S.city) { forecast = null; airClass = ''; tick(); setWeather('Add your city for weather'); return; }
+    if (!S.city) { forecast = null; airClass = ''; S.sun = null; tick(); setWeather('Add your city for weather'); return; }
     if (!weatherText || weatherText.indexOf('°') < 0) { setWeather('Checking the weather'); }
     getJSON('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(S.city), function (g) {
       if (run !== weatherRun) { return; }
       if (!g) { setWeather('No weather, check the internet'); return; }
       if (!g.results || !g.results.length) { setWeather('Can’t find “' + S.city + '”'); return; }
       var p = g.results[0];
-      getJSON('https://api.open-meteo.com/v1/forecast?current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min' +
+      getJSON('https://api.open-meteo.com/v1/forecast?current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min,sunrise,sunset' +
         '&timezone=auto&forecast_days=5&latitude=' + p.latitude +
         '&longitude=' + p.longitude + (units === 'F' ? '&temperature_unit=fahrenheit' : ''), function (f) {
         if (run !== weatherRun) { return; }
@@ -124,6 +141,7 @@
         if (!w) { setWeather('No weather, check the internet'); return; }
         var now = sky(w.weathercode);
         forecast = f.daily || null;
+        if (forecast && forecast.sunrise) { S.sun = readSun(f); save(); }
         airClass = now[2];
         tick();
         setWeather(degrees(w.temperature) + ' and ' + now[0] + ' in ' + p.name);
@@ -392,12 +410,12 @@
   function step(list, value, d) { return list[(list.indexOf(value) + d + list.length) % list.length]; }
   var OPTIONS = [
     { label: 'Name', text: 'name', hint: 'What your TV calls itself on the home screen.', after: function () { buildTop(); } },
-    { label: 'City', text: 'city', hint: 'Used for the weather on the home screen.', after: function () { forecast = null; airClass = ''; tick(); setWeather(''); loadWeather(); } },
+    { label: 'City', text: 'city', hint: 'Used for the weather on the home screen.', after: function () { forecast = null; airClass = ''; S.sun = null; save(); tick(); setWeather(''); loadWeather(); } },
     { label: 'Temperature', value: function () { return S.units === 'C' ? 'Celsius' : 'Fahrenheit'; },
       change: function () { S.units = S.units === 'C' ? 'F' : 'C'; setWeather(''); loadWeather(); } },
     { label: 'Clock', value: function () { return S.clock24 ? '24-hour' : '12-hour'; },
       change: function () { S.clock24 = !S.clock24; tick(); } },
-    { label: 'Scenery', hint: 'Dawn, day, dusk and night can change with the clock, or stay on the one you like.',
+    { label: 'Scenery', hint: 'Follows sunrise and sunset in your city, or stays on the one you like.',
       value: function () { return SCENE_NAMES[S.scenery]; },
       change: function (d) { S.scenery = step(SCENES, S.scenery, d); tick(); } },
     { label: '3D motion', hint: 'Moving camera, rain and snow. Turn this off if your TV feels slow.',
