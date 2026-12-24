@@ -6,6 +6,7 @@ var NEWOS_CONFIG = {
   units: 'C',             // 'C' or 'F'
   clock24: false,         // true = 18:30, false = 6:30 PM
   scenery: 'auto',        // 'auto' follows the time of day, or 'dawn', 'day', 'dusk', 'night'
+  motion: true,           // 3D camera movement; false if the TV feels slow
   saverMinutes: 5,        // idle minutes before the screensaver (0 = off)
 
   /* The websites under the app shelf. They open in the TV browser. */

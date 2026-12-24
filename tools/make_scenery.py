@@ -1,13 +1,17 @@
-"""Draws the four background scenes in img/. Needs numpy and Pillow.
+"""Draws the four scenes in img/ as a sky plus six ridge layers each, so the app can
+move them at different speeds. Needs numpy and Pillow.
 Run from the project folder: python3 tools/make_scenery.py"""
+from multiprocessing import Pool
+
 import numpy as np
 from PIL import Image
 
-W, H, SS = 1920, 1080, 2
+W, H, SS = 2200, 1180, 2          # wider and taller than the screen, so the camera can move
+X0, TOP = 140, 470                # left bleed; first row kept in the ridge layers
 w, h = W * SS, H * SS
 yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
-yy /= h
-xx = xx / w * (W / H)
+yy /= 1080 * SS
+xx = (xx / SS - X0) / 1080
 
 
 def rgb(s):
@@ -31,20 +35,20 @@ def noise(rng, cells, octaves, rough=.5):
 def trees(rng, line, size, count):
     top, px = line.copy(), np.arange(w)
     for c in rng.integers(0, w, count):
-        t = size * rng.uniform(.45, 1.15) * h
+        t = size * rng.uniform(.45, 1.15) * 1080 * SS
         half = max(3, int(t * .2))
         a, b = max(0, c - half), min(w, c + half)
         d = np.abs(px[a:b] - c) / half
         d = np.clip(d + .10 * np.sin(d * 26), 0, 1)
-        top[a:b] = np.minimum(top[a:b], line[c] - t / h * (1 - d))
+        top[a:b] = np.minimum(top[a:b], line[c] - t / (1080 * SS) * (1 - d))
     return top
 
 
 # sky stops (position, colour), haze, far ridge, near ridge, light (x, y, radius, colour, glow)
 SCENES = {
-    'dawn': ([(0, '#2c3f66'), (.30, '#7d7793'), (.50, '#dba490'), (.66, '#f6d3a8')],
+    'dawn': ([(0, '#2c3f66'), (.30, '#7d7793'), (.50, '#cf8f86'), (.66, '#eeb48c')],
              '#eebf9f', '#b98c93', '#171527', (1.22, .535, .030, '#fff1d6', .75)),
-    'day': ([(0, '#14547f'), (.30, '#3f8fae'), (.52, '#97c6cb'), (.68, '#dbe8d8')],
+    'day': ([(0, '#14547f'), (.30, '#2f7fa3'), (.52, '#5fa5b8'), (.68, '#a5cdcb')],
             '#c3dcd6', '#7fb0b2', '#0a2325', (1.36, .16, .0, '#fffbe8', .45)),
     'dusk': ([(0, '#171b3f'), (.28, '#4d2f5d'), (.47, '#b4505a'), (.64, '#f59b58')],
              '#dd7c58', '#8d4560', '#120c1e', (1.22, .575, .034, '#ffd79a', .85)),
@@ -71,26 +75,37 @@ def scene(name):
     if lr:
         disc = np.clip((lr - dist) * h / 2, 0, 1)
         img += (rgb(lc) - img) * disc[..., None]
+    img += np.random.default_rng(1).normal(0, 2.4, (h, w, 1))      # hides banding on the panel
+    small(img).save('img/%s-sky.jpg' % name, quality=88, optimize=True)
+    flat = small(img)
     rng = np.random.default_rng(4)
     layers = 6
     for i in range(layers):
         t = i / (layers - 1)
-        line = .53 + .29 * t ** 1.15 + noise(rng, 3 + i, 7 - i // 2, .48) * (.055 - .018 * t)
+        ground = .555 + .265 * t ** 1.15 + noise(rng, 3 + i, 7 - i // 2, .48) * (.055 - .018 * t)
+        line = ground
         if i >= 3:
-            line = trees(rng, line, [.022, .042, .085][i - 3], [900, 620, 230][i - 3])
-        mask = np.clip((yy - line[None, :]) * h, 0, 1)[..., None]
+            line = trees(rng, ground, [.022, .042, .085][i - 3], [1000, 700, 260][i - 3])
+        px = 1080 * SS
+        alpha = np.clip((yy - line[None, :]) * px, 0, 1)[..., None]
         col = rgb(far) + (rgb(near) - rgb(far)) * t ** .8
-        depth = np.clip((yy - line[None, :]) / .20, 0, 1)[..., None]
+        depth = np.clip((yy - ground[None, :]) / .20, 0, 1)[..., None]
         body = col + (rgb(haze) - col) * depth * .55 * (1 - t) ** .9
-        img = img * (1 - mask) + body * mask
-    img = img.reshape(H, SS, W, SS, 3).mean((1, 3))
-    img += np.random.default_rng(1).normal(0, 1.3, (H, W, 1))      # hides banding on the panel
-    out = Image.fromarray(np.clip(img, 0, 255).astype(np.uint8))
-    out.save('img/%s.jpg' % name, quality=88, optimize=True)
-    return out
+        # low light catching the crest of each ridge, strongest under the sun or moon
+        rim = np.exp(-np.clip(yy - line[None, :], 0, 1) * 1080 / 5) * np.exp(-np.abs(xx - lx) * 1.3)
+        body = body + (rgb(lc) - body) * (rim * glow * .55 * (1 - t))[..., None]
+        layer = small(np.concatenate([body, alpha * 255], 2))
+        flat.paste(layer.convert('RGB'), (0, 0), layer)
+        layer.crop((0, TOP, W, H)).save('img/%s-%d.webp' % (name, i), quality=86, method=4)
+    return flat
 
 
-for n in SCENES:
-    pic = scene(n)
-    if n == 'dusk':
-        pic.crop((960, 180, 1760, 980)).resize((512, 512), Image.LANCZOS).save('icon.png')
+def small(a):
+    a = a.reshape(H, SS, W, SS, -1).mean((1, 3))
+    return Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+
+
+if __name__ == '__main__':
+    with Pool(4) as pool:
+        pics = dict(zip(SCENES, pool.map(scene, SCENES)))
+    pics['dusk'].crop((1000, 180, 1800, 980)).resize((512, 512), Image.LANCZOS).save('icon.png')

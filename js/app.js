@@ -11,7 +11,7 @@
   var SCENES = ['auto', 'dawn', 'day', 'dusk', 'night'];
   var SCENE_NAMES = { auto: 'Follows the time', dawn: 'Dawn', day: 'Day', dusk: 'Dusk', night: 'Night' };
   var SAVER_STEPS = [0, 2, 5, 10, 30];
-  var HOLD_MS = 600, TILE_W = 292, TILE_H = 188, COLS = 6;
+  var HOLD_MS = 600, TILE_H = 188, COLS = 6;
   var KEY = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, OK: 13, BACK: 10009, ESC: 27,
     IME_DONE: 65376, IME_CANCEL: 65385 };
   var PIN_SVG = '<svg class="pin" viewBox="0 0 24 24"><path d="M12 3 2 12h3v9h5v-6h4v6h5v-9h3z"/></svg>';
@@ -39,21 +39,26 @@
   (function () {
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('newos') || '{}') || {}; } catch (e) { saved = {}; }
-    ['name', 'city', 'units', 'clock24', 'scenery', 'saverMinutes', 'pins'].forEach(function (k) {
+    ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins'].forEach(function (k) {
       S[k] = saved.hasOwnProperty(k) ? saved[k] : CONFIG[k];
     });
+    if (S.motion === undefined) { S.motion = true; }
     if (SCENES.indexOf(S.scenery) < 0) { S.scenery = 'auto'; }
   })();
   function save() { try { localStorage.setItem('newos', JSON.stringify(S)); } catch (e) {} }
 
   /* ---------- time and scenery ---------- */
   function two(n) { return n < 10 ? '0' + n : '' + n; }
+  var clockShown = '';
   function tick() {
     var d = new Date(), h = d.getHours(), m = two(d.getMinutes());
     var time = S.clock24 ? two(h) + ':' + m : (h % 12 || 12) + ':' + m;
     var date = DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
-    $('clock').textContent = time;
-    if (!S.clock24) { $('clock').appendChild(el('span', '', h < 12 ? 'AM' : 'PM')); }
+    if (time + S.clock24 !== clockShown) {         // repainting the big clock is costly, so only on change
+      clockShown = time + S.clock24;
+      $('clock').textContent = time;
+      if (!S.clock24) { $('clock').appendChild(el('span', '', h < 12 ? 'AM' : 'PM')); }
+    }
     $('date').textContent = date;
     $('saverclock').textContent = time;
     $('saverdate').textContent = date;
@@ -61,7 +66,19 @@
     if (scene === 'auto') {
       scene = h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night';
     }
-    if ($('stage').className !== scene) { $('stage').className = scene; }
+    var look = scene + (S.motion ? '' : ' still');
+    if ($('stage').className !== look) { $('stage').className = look; }
+  }
+
+  /* ---------- camera: near layers move and grow more than far ones ---------- */
+  var layers = [].slice.call(document.querySelectorAll('#world > div'));
+  function camera(x, y, zoom) {
+    if (!S.motion) { x = y = zoom = 0; }
+    layers.forEach(function (n) {
+      var d = parseFloat(n.getAttribute('data-depth'));
+      n.style.transform = 'translate3d(' + (x * d).toFixed(1) + 'px,' + (y * d).toFixed(1) + 'px,0) scale(' +
+        (1 + zoom * d * d).toFixed(4) + ')';
+    });
   }
 
   /* ---------- weather (open-meteo.com, free, no key) ---------- */
@@ -132,6 +149,7 @@
       img.src = icon.charAt(0) === '/' ? 'file://' + icon : icon;
     }
     t.appendChild(face);
+    ['top', 'side l', 'side r', 'floor'].forEach(function (c) { t.appendChild(el('div', c)); });
     return t;
   }
 
@@ -202,7 +220,17 @@
     if (at.zone === 'apps') { shelfPos = at.i; }
     shelfFirst = clamp(shelfFirst, shelfPos - COLS + 1, shelfPos);
     shelfFirst = clamp(shelfFirst, 0, Math.max(0, zones.apps.length - COLS));
-    $('apps').style.transform = 'translateX(' + (-shelfFirst * TILE_W) + 'px)';
+    var mid = (Math.min(COLS, zones.apps.length) - 1) / 2;
+    zones.apps.forEach(function (item, i) {        // stand the slabs on a curve around the viewer
+      var d = clamp(i - shelfFirst - mid, -4.5, 4.5), on = at.zone === 'apps' && i === at.i;
+      var back = d * d * 10, z = back + (on ? 110 : 0);
+      var hold = (1400 - z) / (1400 - back);       // keeps a slab in its place on screen as it steps forward
+      item.node.style.transform = 'translate3d(' + (d * 276 * hold).toFixed(1) + 'px,' +
+        (on ? (343 * (hold - 1)).toFixed(1) : 0) + 'px,' + z + 'px) rotateY(' + (-d * (on ? 5 : 8)) + 'deg)';
+      item.node.style.opacity = Math.abs(d) > 4 ? 0 : 1;
+    });
+    if (at.zone === 'apps') { camera((shelfFirst + mid - at.i) * 36, 0, 0); }
+    else { camera(at.zone === 'top' ? -70 : 60, at.zone === 'top' ? 46 : -24, 0); }
   }
   function nearest(zone, node) {                   // the item closest to the one we are leaving
     var r = node.getBoundingClientRect(), x = r.left + r.width / 2, best = 0, gap = Infinity;
@@ -246,7 +274,9 @@
     lib.forEach(function (item, i) { mark(item.node, i === libPos); });
     var row = Math.floor(libPos / COLS), rows = Math.ceil(lib.length / COLS);
     libFirst = clamp(clamp(libFirst, row - 3, row), 0, Math.max(0, rows - 4));
-    $('libgrid').style.transform = 'translateY(' + (-libFirst * TILE_H) + 'px)';
+    var tilt = S.motion ? 1 : 0;
+    $('libgrid').style.transform = 'rotateX(' + tilt * (1.5 - (row - libFirst)) * -3 + 'deg) rotateY(' +
+      tilt * (libPos % COLS - 2.5) * -3.2 + 'deg) translateY(' + (-libFirst * TILE_H) + 'px)';
   }
   function libraryKey(k) {
     var last = lib.length - 1;
@@ -282,6 +312,9 @@
     { label: 'Scenery', hint: 'Dawn, day, dusk and night can change with the clock, or stay on the one you like.',
       value: function () { return SCENE_NAMES[S.scenery]; },
       change: function (d) { S.scenery = step(SCENES, S.scenery, d); tick(); } },
+    { label: '3D motion', hint: 'Turn this off if moving around feels slow on your TV.',
+      value: function () { return S.motion ? 'On' : 'Off'; },
+      change: function () { S.motion = !S.motion; tick(); camera(-130, 0, .12); } },
     { label: 'Screensaver', value: function () { return S.saverMinutes ? 'After ' + S.saverMinutes + ' minutes' : 'Off'; },
       change: function (d) { S.saverMinutes = step(SAVER_STEPS, S.saverMinutes, d); } },
     { label: 'Start the screensaver now', gap: true, run: function () { closeSettings(); showSaver(); } },
@@ -311,6 +344,7 @@
     optPos = 0;
     OPTIONS.forEach(function (o, i) { if (field && o.text === field) { optPos = i; } });
     screen = 'settings';
+    camera(-130, 0, .12);
     $('topbar').className = 'hidden';
     $('settings').className = '';
     drawSettings();
@@ -416,7 +450,7 @@
     list.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     apps = list;
     buildShelf();
-    paintHome();
+    setTimeout(paintHome, 60);                     // the camera settles from the opening view
   }
   function loadApps() {
     if (!ON_TV) {                                  // sample apps for trying it on a computer
@@ -438,7 +472,7 @@
     $('stage').style.transform = 'scale(' + Math.min(window.innerWidth / 1920, window.innerHeight / 1080) + ')';
   }
   window.addEventListener('resize', fit);
-  fit(); tick(); buildTop(); buildSites(); loadWeather(); loadApps();
+  fit(); tick(); camera(0, 70, .35); buildTop(); buildSites(); loadWeather(); loadApps();
   setInterval(function () {
     tick();
     if (saverOn) { drift(); }

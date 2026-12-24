@@ -7,11 +7,13 @@ It runs as a full-screen app on top of Samsung's system. It does not replace the
 
 ## What it does
 
-- The background is a landscape that follows the time of day: dawn, day, dusk and night
+- A layered 3D landscape that follows the time of day: dawn, day, dusk and night. The view
+  shifts as you move, and the clock stands behind the mountains
 - Clock, date and weather (weather comes from open-meteo.com, no account needed)
-- A shelf with your apps, and an All apps page with everything installed on the TV
+- A curved shelf of solid 3D slabs with your apps, and an All apps page with everything installed on the TV
 - Links to websites, opened in the TV browser
-- Settings for name, city, temperature, clock, scenery and screensaver
+- Settings for name, city, temperature, clock, scenery, 3D motion and screensaver.
+  Turn 3D motion off if the TV feels slow
 
 Remote: arrows move, OK opens, Back goes back. In All apps, hold OK to add an app to Home
 or remove it.

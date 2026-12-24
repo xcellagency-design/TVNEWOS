@@ -8,15 +8,22 @@
 </head>
 <body>
 <div id="stage">
-  <div id="scene"></div>
+  <!-- back to front; the clock stands between the ridges -->
+  <div id="world">
+    <div class="sky" data-depth="0.06"></div>
+    <div class="ridge r0" data-depth="0.16"></div>
+    <div id="clock" data-depth="0.24"></div>
+    <div class="ridge r1" data-depth="0.36"></div>
+    <div class="ridge r2" data-depth="0.5"></div>
+    <div class="ridge r3" data-depth="0.66"></div>
+    <div class="ridge r4" data-depth="0.82"></div>
+    <div class="ridge r5" data-depth="1"></div>
+  </div>
 
   <div id="home">
-    <div id="now">
-      <div id="clock"></div>
-      <div id="date"></div>
-    </div>
+    <div id="date"></div>
     <div id="topbar"></div>
-    <div id="shelf"><div id="apps" class="track"></div></div>
+    <div id="shelf"><div id="apps"></div></div>
     <div id="sites"></div>
   </div>
 
@@ -27,6 +34,7 @@
   </div>
 
   <div id="settings" class="hidden">
+    <div id="edge"></div>
     <h2>Settings</h2>
     <div id="opts"></div>
     <p id="opthint"></p>
