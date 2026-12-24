@@ -1,67 +1,106 @@
-/* Built for the Tizen 4.0 engine (Chromium 56): no CSS grid, no flex gap,
-   no blur. Only transform and opacity are animated, to stay fast. */
+/* Built for the Tizen 4.0 engine (Chromium 56): no CSS grid, no flex gap, no
+   backdrop blur, no variable fonts. Only transform and opacity are animated. */
+@font-face { font-family: 'Bricolage'; font-weight: 400; src: url(../fonts/bricolage-400.woff2) format('woff2'); }
+@font-face { font-family: 'Bricolage'; font-weight: 600; src: url(../fonts/bricolage-600.woff2) format('woff2'); }
+
 * { box-sizing: border-box; margin: 0; padding: 0; }
-html, body { width: 100%; height: 100%; background: #0b0f17; overflow: hidden; }
-body { font-family: 'SamsungOne', 'Helvetica Neue', Arial, sans-serif; color: #eef1f6; }
-
-#stage {
-  position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
-  transform-origin: 0 0; overflow: hidden;
-  background: linear-gradient(160deg, #141b2b 0%, #0b0f17 55%, #07090e 100%);
-}
-
-#top { position: absolute; left: 96px; right: 96px; top: 64px; height: 250px; }
-#clockbox { position: absolute; left: 0; top: 0; }
-#clock { font-size: 150px; font-weight: 200; line-height: 160px; letter-spacing: -4px; }
-#clock small { font-size: 48px; font-weight: 400; letter-spacing: 0; margin-left: 14px; color: #9aa6ba; }
-#date { font-size: 34px; color: #9aa6ba; margin-top: 4px; }
-#rightbox { position: absolute; right: 0; top: 14px; text-align: right; }
-#brand { font-size: 30px; font-weight: 700; letter-spacing: 6px; text-transform: uppercase; color: #ffb454; }
-#weather { font-size: 34px; color: #eef1f6; margin-top: 22px; }
-#weather .temp { font-size: 76px; font-weight: 200; display: block; line-height: 84px; }
-#weather .muted { color: #9aa6ba; font-size: 28px; }
-
-#rows { position: absolute; left: 0; right: 0; top: 340px; }
-.row { height: 232px; position: relative; }
-.row h3 { position: absolute; left: 96px; top: 0; font-size: 24px; font-weight: 600;
-  letter-spacing: 3px; text-transform: uppercase; color: #6f7b90; }
-.track { position: absolute; left: 96px; top: 44px; white-space: nowrap;
-  transition: transform .18s ease-out; }
-
-.tile {
-  display: inline-block; vertical-align: top; position: relative;
-  width: 264px; height: 150px; margin-right: 24px; border-radius: 14px;
-  background: #1b2434; border: 4px solid transparent; overflow: hidden;
-  transition: transform .14s ease-out; white-space: normal;
-}
-.tile .ico { position: absolute; left: 0; top: 0; width: 100%; height: 100px;
-  text-align: center; line-height: 100px; font-size: 54px; font-weight: 700; color: #fff; }
-.tile .ico img { max-width: 150px; max-height: 76px; vertical-align: middle; }
-.tile .lbl { position: absolute; left: 12px; right: 12px; bottom: 12px; height: 30px;
-  font-size: 24px; line-height: 30px; text-align: center; color: #c9d1de;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tile.focus { border-color: #ffb454; transform: scale(1.09); background: #243049; z-index: 2; }
-.tile.focus .lbl { color: #fff; }
-
-#hint { position: absolute; left: 96px; bottom: 34px; font-size: 22px; color: #56607a; }
-
+html, body { width: 100%; height: 100%; background: #000; overflow: hidden; }
+body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
+#stage { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px;
+  transform-origin: 0 0; overflow: hidden; }
+#scene, #saver { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background-size: cover; }
 .hidden { display: none; }
 
-#settings { position: absolute; left: 0; top: 0; width: 100%; height: 100%;
-  background: rgba(5, 7, 11, .86); }
-#panel { position: absolute; right: 0; top: 0; width: 820px; height: 100%;
-  background: #121927; padding: 70px 60px; border-left: 2px solid #232d42; }
-#panel h2 { font-size: 52px; font-weight: 300; margin-bottom: 36px; }
-.opt { position: relative; height: 92px; line-height: 84px; padding: 0 28px; margin-bottom: 14px;
-  border-radius: 12px; background: #1b2434; border: 4px solid transparent; font-size: 30px; }
-.opt .val { position: absolute; right: 28px; top: 0; color: #ffb454; max-width: 400px;
-  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.opt.focus { border-color: #ffb454; background: #243049; }
-.opt input { position: absolute; right: 20px; top: 14px; width: 400px; height: 56px;
-  font-size: 28px; padding: 0 14px; border: 0; border-radius: 8px; background: #fff; color: #111; }
-.note { margin-top: 26px; font-size: 22px; color: #6f7b90; line-height: 32px; }
+/* Each scene brings its own surface colours: base, raised, quiet text. */
+.dawn  #scene { background-image: url(../img/dawn.jpg); }
+.day   #scene { background-image: url(../img/day.jpg); }
+.dusk  #scene { background-image: url(../img/dusk.jpg); }
+.night #scene { background-image: url(../img/night.jpg); }
+.dawn  .face { background: #353150; }  .dawn  #library, .dawn  #settings { background: #171527; }
+.day   .face { background: #1d4547; }  .day   #library, .day   #settings { background: #0a2325; }
+.dusk  .face { background: #38233f; }  .dusk  #library, .dusk  #settings { background: #120c1e; }
+.night .face { background: #17263a; }  .night #library, .night #settings { background: #060b16; }
 
-#saver { position: absolute; left: 0; top: 0; width: 100%; height: 100%; background: #000; }
-#saverbox { position: absolute; left: 200px; top: 300px; transition: transform 3s ease-in-out; }
-#saverclock { font-size: 190px; font-weight: 200; color: #8b93a3; line-height: 200px; }
-#saverdate { font-size: 38px; color: #4e5668; }
+/* ---------- home: time and top bar ---------- */
+#now { position: absolute; left: 96px; top: 60px; }
+#clock { font-size: 176px; line-height: 176px; font-weight: 600; letter-spacing: -7px; }
+#clock span { line-height: 1; font-size: 52px; font-weight: 400; letter-spacing: 0; margin-left: 16px; }
+#date { font-size: 38px; line-height: 48px; margin: 10px 0 0 6px; }
+
+#topbar { position: absolute; right: 72px; top: 72px; font-size: 32px; line-height: 64px; }
+#topbar .item { display: inline-block; height: 64px; padding: 0 24px; border-radius: 32px; margin-left: 8px; }
+#topbar .name { display: inline-block; padding: 0 24px; font-weight: 600; }
+
+/* ---------- home: app shelf ---------- */
+#shelf { position: absolute; left: 0; top: 716px; width: 1920px; height: 210px; overflow: hidden; }
+.track { position: absolute; left: 96px; top: 24px; white-space: nowrap; transition: transform .2s ease-out; }
+
+.tile { display: inline-block; vertical-align: top; position: relative; width: 268px; height: 160px;
+  margin-right: 24px; border-radius: 24px; padding: 7px; white-space: normal;
+  transition: transform .15s ease-out; }
+.face { width: 254px; height: 146px; border-radius: 18px; overflow: hidden; position: relative;
+  text-align: center; }
+.face .word { position: absolute; left: 14px; right: 14px; top: 50%; transform: translateY(-50%);
+  font-size: 34px; line-height: 38px; font-weight: 600; letter-spacing: -.5px;
+  max-height: 76px; overflow: hidden; }
+.face img { position: absolute; left: 50%; top: 50%; max-width: 100%; max-height: 100%;
+  transform: translate(-50%, -50%); }
+.tile.pic .face .word { top: auto; bottom: 0; left: 0; right: 0; transform: none; opacity: 0;
+  background: #fff; color: #101010; font-size: 24px; line-height: 36px; max-height: 36px;
+  white-space: nowrap; text-overflow: ellipsis; letter-spacing: 0; }
+
+/* ---------- focus: the chosen item turns white and lifts ---------- */
+.tile.on { background: #fff; transform: scale(1.1); z-index: 2; }
+#stage .tile.on .face { background: #fff; color: #101010; }
+#stage .tile.pic.on .face { background: #101010; }
+.tile.pic.on .word { opacity: 1; }
+.item.on, .site.on, .opt.on { background: #fff; color: #101010; }
+
+/* ---------- home: websites ---------- */
+#sites { position: absolute; left: 72px; top: 944px; white-space: nowrap; font-size: 30px; line-height: 60px; }
+.site { display: inline-block; height: 60px; padding: 0 24px; border-radius: 30px; margin-right: 8px; }
+
+/* ---------- all apps ---------- */
+#library { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; }
+h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px; }
+#library h2 { position: absolute; left: 96px; top: 64px; }
+#libhint { position: absolute; right: 96px; top: 96px; font-size: 28px; opacity: .75; }
+#libview { position: absolute; left: 0; top: 176px; width: 1920px; height: 904px; overflow: hidden; }
+#libgrid { position: absolute; left: 96px; top: 24px; width: 1776px; font-size: 0;
+  transition: transform .2s ease-out; }
+#libgrid .tile { margin-bottom: 28px; }
+.pin { display: none; position: absolute; right: 12px; top: 12px; width: 30px; height: 30px; fill: #fff; }
+.pinned .pin { display: block; }
+.pinned.on .pin { fill: #101010; }
+.pinned.pic .pin { background: #101010; fill: #fff; border-radius: 6px; padding: 3px; }
+
+/* ---------- settings: a side sheet, so scenery changes stay visible ---------- */
+#settings { position: absolute; right: 0; top: 0; width: 800px; height: 1080px; padding: 64px 48px; }
+#settings h2 { margin: 0 24px 36px; }
+.opt { position: relative; height: 84px; line-height: 84px; padding: 0 24px; margin-bottom: 8px;
+  border-radius: 20px; font-size: 32px; }
+.opt .val { position: absolute; right: 24px; top: 0; max-width: 430px; overflow: hidden;
+  white-space: nowrap; text-overflow: ellipsis; opacity: .75; }
+.opt.on .val { opacity: 1; font-weight: 600; }
+.opt.gap { margin-top: 32px; }
+.arrow { display: none; }
+.opt.on .arrow { display: inline-block; width: 22px; height: 22px; vertical-align: -1px; margin: 0 14px;
+  fill: none; stroke: #101010; stroke-width: 3; }
+.opt.on .arrow.r { margin-right: 0; }
+.opt input { position: absolute; right: 12px; top: 12px; width: 430px; height: 60px; padding: 0 18px;
+  font: 400 30px 'Bricolage', Arial, sans-serif; border: 3px solid #101010; border-radius: 12px;
+  background: #fff; color: #101010; outline: 0; }
+#opthint { position: absolute; left: 72px; right: 72px; bottom: 64px; font-size: 26px; line-height: 36px; opacity: .75; }
+
+/* ---------- screensaver ---------- */
+#saver { background: #000; }
+#saverbox { position: absolute; left: 96px; top: 260px; color: #8d95a3; transition: transform 4s ease-in-out; }
+#saverclock { font-size: 220px; line-height: 220px; font-weight: 600; letter-spacing: -9px; }
+#saverdate { font-size: 38px; margin: 10px 0 0 8px; color: #6b7280; }
+
+/* ---------- short messages ---------- */
+#toast { position: absolute; left: 50%; bottom: 72px; padding: 0 36px; height: 76px; line-height: 76px;
+  border-radius: 38px; background: #fff; color: #101010; font-size: 30px; font-weight: 600;
+  white-space: nowrap; opacity: 0; transform: translate(-50%, 20px);
+  transition: opacity .2s, transform .2s ease-out; z-index: 9; }
+#toast.show { opacity: 1; transform: translate(-50%, 0); }

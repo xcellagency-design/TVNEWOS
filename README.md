@@ -3,22 +3,23 @@
 A custom home screen for Samsung Tizen TVs, built for the UN43NU6900 (2018, Tizen 4.0).
 It runs as a full-screen app on top of Samsung's system. It does not replace the firmware.
 
-![Home screen](preview.png)
+![Home screen](preview.jpg)
 
 ## What it does
 
+- The background is a landscape that follows the time of day: dawn, day, dusk and night
 - Clock, date and weather (weather comes from open-meteo.com, no account needed)
-- A row of every app installed on the TV, opened with the remote
-- A row of favourite websites, opened in the TV browser
-- Settings: system name, accent colour, weather city, °C/°F, 12/24-hour clock, screensaver delay
-- A dark drifting-clock screensaver
+- A shelf with your apps, and an All apps page with everything installed on the TV
+- Links to websites, opened in the TV browser
+- Settings for name, city, temperature, clock, scenery and screensaver
 
-Remote: arrows move, OK opens, Back closes.
+Remote: arrows move, OK opens, Back goes back. In All apps, hold OK to add an app to Home
+or remove it.
 
 ## Try it on a computer
 
-Open `index.html` in Chrome or Safari. The app row shows sample tiles there, because the
-real list only exists on the TV. Use the arrow keys, Enter and Esc.
+Open `index.html` in Chrome or Safari. It shows sample apps there, because the real list
+only exists on the TV. Use the arrow keys, Enter and Esc.
 
 ## Install on the TV over Wi-Fi (no cable)
 
@@ -43,4 +44,7 @@ The Mac and the TV must be on the same Wi-Fi network.
 
 ## Change the defaults
 
-Edit `js/config.js` before installing: name, weather city, units and the favourites list.
+Edit `js/config.js` before installing: name, weather city, units, scenery, websites and the
+apps first placed on Home. `tools/make_scenery.py` redraws the backgrounds.
+
+The typeface is Bricolage Grotesque, under the SIL Open Font License (`fonts/LICENSE.txt`).

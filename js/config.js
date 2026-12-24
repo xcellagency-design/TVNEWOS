@@ -1,19 +1,20 @@
 /* Edit this file before installing to change the defaults.
-   Everything here can also be changed later on the TV, in Settings,
-   except the favourites list. */
+   Everything except the websites can also be changed on the TV, in Settings. */
 var NEWOS_CONFIG = {
-  name: 'NewOS',          // the name shown in the top corner
+  name: 'NewOS',          // shown at the top of the home screen
   city: '',               // weather city, e.g. 'Chicago'
   units: 'C',             // 'C' or 'F'
   clock24: false,         // true = 18:30, false = 6:30 PM
-  accent: 0,              // index into the colour list in Settings
+  scenery: 'auto',        // 'auto' follows the time of day, or 'dawn', 'day', 'dusk', 'night'
   saverMinutes: 5,        // idle minutes before the screensaver (0 = off)
 
-  /* Websites shown in the Favourites row. They open in the TV browser. */
+  /* The websites under the app shelf. They open in the TV browser. */
   favourites: [
-    { name: 'YouTube',   url: 'https://www.youtube.com/tv' },
     { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
-    { name: 'Weather',   url: 'https://www.windy.com' },
-    { name: 'News',      url: 'https://lite.cnn.com' }
-  ]
+    { name: 'Weather map', url: 'https://www.windy.com' },
+    { name: 'News', url: 'https://lite.cnn.com' }
+  ],
+
+  /* Apps placed on Home the first time, if they are installed (up to five). */
+  firstApps: ['YouTube', 'Netflix', 'Prime Video', 'Disney+', 'Spotify', 'Hulu', 'Max', 'Apple TV', 'Internet']
 };
