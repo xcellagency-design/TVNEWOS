@@ -47,6 +47,22 @@ echo; echo "4. Connecting to $TV"
 "$SDB" connect "$TV" </dev/null
 "$SDB" devices </dev/null | grep "^$TV:26101.*device" || stop "the TV is not connected"
 
+# TVs up to Tizen 4.0 refuse an app (118012) until they hold the certificate's device profile.
+# Samsung's Device Manager calls this "Permit to install applications".
+echo; echo "Giving this TV permission to install"
+PERMIT="${CERT_DIR:-$HOME/SamsungCertificate/$PROFILE}/device-profile.xml"
+if [ ! -f "$PERMIT" ]; then
+  echo "permission file: not found. Files in the certificate folder:"
+  ls "$(dirname "$PERMIT")"
+elif ! grep -q "<" "$PERMIT" || grep -q "BEGIN CERTIFICATE" "$PERMIT"; then
+  echo "permission file: found, but it is not a device profile"
+else
+  DUID=$("$SDB" -s "$TV:26101" shell 0 getduid </dev/null | tr -d '\r\n ')
+  if [ -n "$DUID" ] && grep -qF "$DUID" "$PERMIT"; then echo "permission file: found, and it names this TV"
+  else echo "permission file: found, but it does not name this TV"; fi
+  "$SDB" -s "$TV:26101" push "$PERMIT" /home/developer/ </dev/null 2>&1 || echo "permission file: could not be copied to the TV"
+fi
+
 echo; echo "5. Installing (this can take a few minutes)"
 OUT=$("$TZ_TOOL" install -e "$TV:26101" -p "$WORK/NewOS.wgt" </dev/null 2>&1); CODE=$?
 echo "$OUT"
