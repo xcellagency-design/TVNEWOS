@@ -55,8 +55,10 @@ The Mac and the TV must be on the same Wi-Fi network.
    be included.
 5. **Install.** Run `bash tools/install_on_tv.sh TV_IP` in Terminal. It downloads NewOS, signs
    it with the certificate profile named `NewOS`, installs it and opens it. Run it again to update.
-6. **Start in NewOS.** On the TV turn on **Settings → General → Smart Features → Autorun
-   Last App**, so the TV opens NewOS when it is switched on with NewOS as the last app used.
+6. **Start in NewOS.** Samsung's **Autorun Last App** setting works for some TVs. On a 2018 NU6900 it
+   opens Samsung's own menu instead. There, a Mac on the same Wi-Fi can open NewOS each time the TV
+   turns on, while the Mac is awake: try `bash tools/open_on_start.sh TV_IP`, then add `install` to
+   keep it running, or `remove` to stop it.
 
 ## Phone remote
 

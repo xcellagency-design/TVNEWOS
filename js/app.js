@@ -186,13 +186,20 @@
     if ($('topbar').offsetWidth > room) { $('weather').textContent = weatherText.split(' in ')[0]; }
     if ($('topbar').offsetWidth > room) { name.style.display = 'none'; }
   }
+  var weatherRetry = null;
+  function noWeather() {                           // the TV's Wi-Fi needs a while after it turns on, so ask again soon
+    if (weatherText.indexOf('°') < 0) { setWeather('No weather, trying again'); }
+    clearTimeout(weatherRetry);
+    weatherRetry = setTimeout(loadWeather, 15000);
+  }
   function loadWeather() {
+    clearTimeout(weatherRetry);
     var run = ++weatherRun, units = S.units;
     if (!S.city) { forecast = null; airClass = ''; S.sun = null; tick(); setWeather('Add your city for weather'); return; }
-    if (!weatherText || weatherText.indexOf('°') < 0) { setWeather('Checking the weather'); }
+    if (!weatherText) { setWeather('Checking the weather'); }
     getJSON('https://geocoding-api.open-meteo.com/v1/search?count=1&name=' + encodeURIComponent(S.city), function (g) {
       if (run !== weatherRun) { return; }
-      if (!g) { setWeather('No weather, check the internet'); return; }
+      if (!g) { noWeather(); return; }
       if (!g.results || !g.results.length) { setWeather('Can’t find “' + S.city + '”'); return; }
       var p = g.results[0];
       getJSON('https://api.open-meteo.com/v1/forecast?current_weather=true&daily=weathercode,temperature_2m_max,temperature_2m_min,sunrise,sunset' +
@@ -200,7 +207,7 @@
         '&longitude=' + p.longitude + (units === 'F' ? '&temperature_unit=fahrenheit' : ''), function (f) {
         if (run !== weatherRun) { return; }
         var w = f && f.current_weather;
-        if (!w) { setWeather('No weather, check the internet'); return; }
+        if (!w) { noWeather(); return; }
         var now = sky(w.weathercode);
         forecast = f.daily || null;
         if (forecast && forecast.sunrise) { S.sun = readSun(f); save(); }
