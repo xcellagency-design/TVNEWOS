@@ -204,13 +204,38 @@
   }
 
   /* ---------- home ---------- */
-  var apps = [];                                   // every installed app
+  var apps = [];                                   // the apps worth showing, one of each
+  var everyApp = [];                               // everything the TV reports, system parts included
+
+  /* Samsung TVs also report their own hidden parts, and some apps two or three times.
+     Nothing is lost: the last tile in All apps shows the full list. */
+  var LAUNCHERS = ['org.tizen.netflix-app', '9Ur5IzDKqV.TizenYouTube', '111299001912', 'org.tizen.browser'];
+  var OWN_APPS = ['internet', 'gallery', 'emanual', 'samsungtvplus', 'tvplus', 'smartthings', 'samsunghealth',
+    'universalguide', 'primevideo', 'disney+', 'hulu', 'max', 'hbomax', 'peacock', 'peacocktv', 'slingtv', 'espn', 'bixby', 'pcontv'];
+  function key(name) { return name.toLowerCase().replace(/[^a-z0-9+]/g, ''); }
+  function fromSystem(a) { return /^(org\.tizen|com\.samsung|com\.tizen)\./i.test(a.id); }
+  function isPart(a) {
+    var k = key(a.name);
+    if (LOGOS.hasOwnProperty(k) || OWN_APPS.indexOf(k) >= 0) { return false; }
+    return fromSystem(a) || /^apps?$/i.test(a.name) || /^[a-z0-9]+([-_.][a-z0-9]+)+$/.test(a.name) ||
+      /\b(service|popup)\b/i.test(a.name);
+  }
+  function rank(a) { var i = LAUNCHERS.indexOf(a.id); return i >= 0 ? i : fromSystem(a) ? 200 : 100; }
+  function tidy(list) {
+    var best = {}, out = [];
+    list.forEach(function (a) {
+      var k = '$' + (key(a.name) || a.name);
+      if (!isPart(a) && (!best[k] || rank(a) < rank(best[k]))) { best[k] = a; }
+    });
+    list.forEach(function (a) { if (best['$' + (key(a.name) || a.name)] === a) { out.push(a); } });
+    return out.length ? out : list;
+  }
   var zones = { top: [], apps: [], sites: [] };    // each item: { node, open }
   var ORDER = ['top', 'apps', 'sites'];
   var at = { zone: 'apps', i: 0 }, shelfPos = 0, shelfFirst = 0;
 
   function appById(id) {
-    for (var i = 0; i < apps.length; i++) { if (apps[i].id === id) { return apps[i]; } }
+    for (var i = 0; i < everyApp.length; i++) { if (everyApp[i].id === id) { return everyApp[i]; } }
     return null;
   }
   function firstPins() {
@@ -358,17 +383,24 @@
   }
 
   /* ---------- all apps ---------- */
-  var lib = [], libPos = 0, libFirst = 0;
-  function openLibrary() {
+  var lib = [], libPos = 0, libFirst = 0, libAll = false;
+  function openLibrary(all) {
+    all = all === true;
     var grid = $('libgrid'), pins = pinnedIds();
     grid.textContent = '';
-    lib = apps.map(function (a) {
+    lib = (all ? everyApp : apps).map(function (a) {
       var t = makeTile(a.name, a.iconPath);
       t.firstChild.insertAdjacentHTML('beforeend', PIN_SVG);
       if (pins.indexOf(a.id) >= 0) { t.classList.add('pinned'); }
       grid.appendChild(t);
       return { node: t, app: a };
     });
+    if (everyApp.length > apps.length) {
+      var more = makeTile(all ? 'Show fewer' : 'Show everything');
+      grid.appendChild(more);
+      lib.push({ node: more, open: function () { openLibrary(!all); } });
+    }
+    libAll = all;
     $('libhint').textContent = lib.length ? 'Hold OK to add an app to Home or remove it'
       : 'The TV didn’t share its app list. Close NewOS and open it again.';
     libPos = 0; libFirst = 0;
@@ -378,10 +410,13 @@
   }
   function paintLibrary() {
     lib.forEach(function (item, i) { mark(item.node, i === libPos); });
+    if (libAll && lib[libPos]) {                   // names repeat here, so show which one this is
+      $('libhint').textContent = lib[libPos].app ? lib[libPos].app.id : 'Back to your apps';
+    }
     var row = Math.floor(libPos / COLS), rows = Math.ceil(lib.length / COLS);
     libFirst = clamp(clamp(libFirst, row - 3, row), 0, Math.max(0, rows - 4));
     var tilt = S.motion ? 1 : 0;
-    $('libgrid').style.transform = 'rotateX(' + tilt * (1.5 - (row - libFirst)) * -3 + 'deg) rotateY(' +
+    $('libgrid').style.transform = 'translateZ(-150px) rotateX(' + tilt * (1.5 - (row - libFirst)) * -3 + 'deg) rotateY(' +
       tilt * (libPos % COLS - 2.5) * -3.2 + 'deg) translateY(' + (-libFirst * TILE_H) + 'px)';
   }
   function libraryKey(k) {
@@ -395,12 +430,17 @@
   }
   function togglePin() {
     var item = lib[libPos];
-    if (!item) { return; }
+    if (!item || !item.app) { return; }
     var pins = pinnedIds().slice(), i = pins.indexOf(item.app.id);
-    if (i >= 0) { pins.splice(i, 1); } else { pins.push(item.app.id); }
+    if (i >= 0) { pins.splice(i, 1); }
+    else {                                         // a second copy of an app takes the first one's place
+      var twin = -1;
+      pins.forEach(function (id, n) { var a = appById(id); if (a && key(a.name) === key(item.app.name)) { twin = n; } });
+      if (twin >= 0) { pins[twin] = item.app.id; } else { pins.push(item.app.id); }
+    }
     S.pins = pins;
     save();
-    item.node.classList[i >= 0 ? 'remove' : 'add']('pinned');
+    lib.forEach(function (l) { if (l.app) { l.node.classList[pins.indexOf(l.app.id) >= 0 ? 'add' : 'remove']('pinned'); } });
     toast(item.app.name + (i >= 0 ? ' removed from Home' : ' added to Home'));
     buildShelf();
   }
@@ -513,7 +553,7 @@
 
   function pressOk() {
     if (screen === 'home') { var z = zones[at.zone][at.i]; if (z) { z.open(); } }
-    else if (screen === 'library') { if (lib[libPos]) { openApp(lib[libPos].app); } }
+    else if (screen === 'library') { var l = lib[libPos]; if (l && l.open) { l.open(); } else if (l) { openApp(l.app); } }
     else { settingsOk(); }
   }
   document.addEventListener('keydown', function (ev) {
@@ -556,7 +596,8 @@
   /* ---------- start ---------- */
   function ready(list) {
     list.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
-    apps = list;
+    everyApp = list;
+    apps = tidy(list);
     buildShelf();
     setTimeout(paintHome, 60);                     // the camera settles from the opening view
   }
