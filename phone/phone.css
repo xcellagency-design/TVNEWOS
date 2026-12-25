@@ -17,6 +17,8 @@ button:active { background: #fff; color: #101010; transform: translateY(4px); bo
 :focus-visible { outline: 3px solid #fff; outline-offset: 3px; }
 input, select { background: #0e1828; border: 1px solid #56708f; padding: 0 14px; min-width: 0; }
 .off button, .off input { opacity: .45; }
+.off #power, .helped #home { opacity: 1; }
+.last { margin-top: 22px; } #powernote { margin-top: 16px; } #powerhelp { margin-top: 24px; }
 
 #pad { display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 76px); gap: 12px; margin-bottom: 18px; }
 #pad button { font-size: 24px; }

@@ -13,13 +13,14 @@
 <title>NewOS remote</title>
 <link rel="icon" href="../icon.png">
 <link rel="apple-touch-icon" href="../icon.png">
-<link rel="stylesheet" href="phone.css">
+<link rel="stylesheet" href="phone.css?v=2">
 </head>
 <body>
 <header><h1>NewOS</h1><p id="status" role="status">Connecting</p></header>
 
 <main id="unpaired" hidden>
   <h2>Connect to your TV</h2>
+  <p id="macfirst" hidden>The power button is saved in this browser. Now connect the TV itself.</p>
   <p>On the TV, open Settings, then Phone remote, and turn it on. Then point this phone’s camera at the code.</p>
 </main>
 
@@ -37,7 +38,10 @@
     </div>
     <div class="pair"><button data-key="back">Back</button><button id="home">Home</button></div>
     <div id="sound"><label for="volume">Volume <output id="level"></output></label><input id="volume" type="range" min="0" max="100"><button id="mute">Mute</button></div>
-    <button id="sleep" class="wide">Sleep mode</button>
+    <div class="pair last"><button id="sleep">Sleep mode</button><button id="power" hidden>Power</button></div>
+    <p id="powernote" role="status" hidden></p>
+    <details id="powerhelp" hidden><summary>Add a power button</summary>
+      <p>Your Mac can turn the TV on and off. Set up the NewOS helper on the Mac, then scan the code it shows with this phone.</p></details>
   </section>
 
   <section id="today" hidden>
@@ -70,6 +74,6 @@
 </nav>
 <script src="../js/lib/nacl.min.js"></script>
 <script src="../js/link.js"></script>
-<script src="phone.js"></script>
+<script src="phone.js?v=2"></script>
 </body>
 </html>

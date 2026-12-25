@@ -4,13 +4,21 @@
   'use strict';
   const $ = (id) => document.getElementById(id);
   const REPEATS = { once: 'Once', daily: 'Every day', weekdays: 'Weekdays', weekends: 'Weekends' };
-  let secret = location.hash.slice(1);
-  try {
-    if (secret) { localStorage.setItem('newos-tv', secret); } else { secret = localStorage.getItem('newos-tv') || ''; }
-  } catch (e) { /* private browsing: the address still has it */ }
+  /* The address holds the TV's code, then a dot and the Mac helper's code if there is one.
+     Both are also remembered, so either QR code can be scanned first. */
+  const valid = (code) => (/^[\w-]{20,}$/.test(code || '') ? code : '');
+  const hash = location.hash.slice(1), parts = hash.indexOf('p=') === 0 ? ['', hash.slice(2)] : hash.split('.');
+  function remember(name, code) {
+    try {
+      if (code) { localStorage.setItem(name, code); } else { code = valid(localStorage.getItem(name)); }
+    } catch (e) { /* private browsing: the address still has it */ }
+    return code;
+  }
+  const secret = remember('newos-tv', valid(parts[0])), macCode = remember('newos-mac', valid(parts[1]));
+  if (secret) { history.replaceState(null, '', '#' + secret + (macCode ? '.' + macCode : '')); }
   addEventListener('hashchange', () => location.reload());
-  if (!/^[\w-]{20,}$/.test(secret)) {
-    $('unpaired').hidden = false;
+  if (!secret) {
+    $('unpaired').hidden = false; $('macfirst').hidden = !macCode;
     $('status').textContent = 'Not connected';
     return;
   }
@@ -36,11 +44,34 @@
   }
   const act = (what) => send({ type: 'do', what: what });
 
+  /* ---------- the Mac helper, which can reach the TV when NewOS can't ---------- */
+  let mac = null, macSeen = 0, macCalled = 0, macCount = 0;
+  const macLink = macCode ? NEWOS_LINK.connect(macCode, 'phone', (m) => {
+    if (m.type !== 'power' || (mac && mac.boot === m.boot && m.n <= mac.n)) { return; }
+    mac = m; macSeen = Date.now(); macCalled = 0;
+    paintPower(); paintStatus();
+  }, () => macHello()) : null;
+  function macHello() { if (macLink && macLink.up()) { macCalled = macCalled || Date.now(); macLink.send({ type: 'hello' }); } }
+  function tellMac(type) {
+    if (!mac) { macHello(); return; }
+    if (navigator.vibrate) { navigator.vibrate(8); }
+    macLink.send({ type, boot: mac.boot, from: me, n: ++macCount });
+  }
+  function paintPower() {
+    $('powerhelp').hidden = !!macLink; $('power').hidden = !macLink;
+    if (!macLink) { return; }
+    if (macCalled && Date.now() - macCalled > 9000) { mac = null; }
+    $('power').textContent = !mac ? 'Power' : mac.busy === 'on' ? 'Turning on' : mac.busy === 'off' ? 'Turning off' : mac.on === false ? 'Turn TV on' : 'Turn TV off';
+    const note = mac ? mac.note : macCalled && Date.now() - macCalled > 9000 ? 'Your Mac isn’t answering. Wake it to use Power.' : '';
+    $('powernote').textContent = note; $('powernote').hidden = !note;
+  }
+
   function paintStatus() {
     if (asked && Date.now() - asked > 9000) { tv = null; }          // it stopped answering
     $('status').textContent = tv ? (tv.sleeping ? 'TV is in Sleep mode' : 'Connected') : !link.up() ? 'Connecting' :
-      away || (asked && Date.now() - asked > 9000) ? 'Open NewOS on the TV' : 'Looking for the TV';
-    $('app').className = tv ? '' : 'off';
+      mac && mac.busy === 'open' ? 'Opening NewOS' : mac && mac.on === false ? 'TV is off' :
+      away || (asked && Date.now() - asked > 9000) ? (mac && mac.on ? 'Press Home to open NewOS' : 'Open NewOS on the TV') : 'Looking for the TV';
+    $('app').className = tv ? '' : mac && mac.on ? 'off helped' : 'off';
   }
   function item(text, cls, onTap, onRemove, name) {
     const li = document.createElement('li'), main = document.createElement('button');
@@ -110,7 +141,8 @@
   form('addalarm', 'alarmtime', (time) => act({ type: 'alarm', time: time.slice(0, 5), repeat: $('alarmrepeat').value }));
   form('askform', 'asktext', (text) => { send({ type: 'ask', text }); $('answer').textContent = 'Thinking'; });
   form('keyform', 'keytext', (text) => { send({ type: 'aikey', text }); $('keybox').open = false; });
-  $('home').onclick = () => send({ type: 'home' });
+  $('home').onclick = () => (!tv && mac && mac.on ? tellMac('open') : send({ type: 'home' }));
+  $('power').onclick = () => { if (!mac || !mac.busy) { tellMac(mac && mac.on === false ? 'on' : 'off'); } };
   $('mute').onclick = () => send({ type: 'mute' });
   $('timerstop').onclick = () => send({ type: 'stoptimer' });
   $('sleep').onclick = () => (tv && tv.sleeping ? send({ type: 'wake' }) : act({ type: 'sleep' }));
@@ -122,7 +154,10 @@
   setInterval(() => {
     if (timerEnd) { paintTimer(); }
     if (!document.hidden && Date.now() - seen > 15000 && Date.now() - called > 5000) { hello(); }
+    if (!document.hidden && macLink && Date.now() - macSeen > 12000 && Math.floor(Date.now() / 1000) % 5 === 0) { macHello(); }
+    paintPower();
     paintStatus();
   }, 1000);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) { hello(); } });
+  paintPower();
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) { hello(); macHello(); } });
 })();
