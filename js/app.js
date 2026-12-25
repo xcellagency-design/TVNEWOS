@@ -1132,13 +1132,29 @@
         .map(function (n) { return { id: n, name: n }; }));
       return;
     }
-    try {
-      var me = tizen.application.getCurrentApplication().appInfo.id;
-      tizen.application.getAppsInfo(function (infos) {
-        ready(infos.filter(function (a) { return a.show && a.id !== me && a.name; })
-          .map(function (a) { return { id: a.id, name: a.name, iconPath: a.iconPath }; }));
-      }, function () { ready([]); });
-    } catch (e) { ready([]); }
+    // The TV can take many seconds to list its apps after opening, so the last list is shown meanwhile.
+    var kept = localStorage.getItem('newos-apps'), tries = 0;
+    try { kept = kept && JSON.parse(kept).length ? kept : null; } catch (e) { kept = null; }
+    if (kept) { ready(JSON.parse(kept)); }
+    function failed() {
+      if (++tries < 4) { setTimeout(ask, 3000); } else if (!kept) { ready([]); }
+    }
+    function ask() {
+      try {
+        var me = tizen.application.getCurrentApplication().appInfo.id;
+        tizen.application.getAppsInfo(function (infos) {
+          var list = infos.filter(function (a) { return a.show && a.id !== me && a.name; })
+            .map(function (a) { return { id: a.id, name: a.name, iconPath: a.iconPath }; });
+          var text = JSON.stringify(list);
+          if (text === kept) { return; }
+          if (!list.length) { failed(); return; }
+          ready(list);                             // sorts the list, so the text above is the TV's own order
+          kept = text;
+          try { localStorage.setItem('newos-apps', text); } catch (e) {}
+        }, failed);
+      } catch (e) { failed(); }
+    }
+    ask();
   }
   function fit() {                                 // scale the 1920x1080 stage to the window
     $('stage').style.transform = 'scale(' + Math.min(window.innerWidth / 1920, window.innerHeight / 1080) + ')';
