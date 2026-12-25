@@ -13,7 +13,7 @@ PAUSE="${NEWOS_PAUSE:-3}"
 [ -n "$NEWOS_API" ] && API="$NEWOS_API"
 
 say() { echo "$(date '+%H:%M:%S')  $1"; }
-get() { curl -s -m 3 "$@" 2>/dev/null; }
+get() { curl -s -m 5 "$@" 2>/dev/null; }
 router_ok() {                          # if the Mac itself is offline, silence from the TV means nothing
   [ -n "$NEWOS_API" ] && return 0
   local r; r=$(route -n get default 2>/dev/null | awk '/gateway/{print $2}')
@@ -28,17 +28,22 @@ tv_state() {
 }
 showing() { get "$API/applications/$APP" | grep -qE '"visible" *: *true'; }
 open_newos() {
-  local i sent=0 answer
-  for i in 1 2 3 4 5 6 7 8 9 10; do    # the TV often ignores the first requests while it starts
+  local try i answer
+  for try in 1 2 3 4 5 6 7 8; do       # the TV often ignores the first requests while it starts
     if showing; then say "NewOS is open"; return 0; fi
-    answer=$(get -X POST "$API/applications/$APP")
+    answer=$(get -m 10 -X POST "$API/applications/$APP")
     say "asked the TV to open NewOS: ${answer:-no answer}"
-    if echo "$answer" | grep -qE 'true'; then sent=$((sent + 1)); fi
+    if echo "$answer" | grep -q true; then
+      for i in 1 2 3 4 5 6 7 8 9 10; do   # it can take 15 seconds to load just after the TV starts
+        sleep "$PAUSE"
+        if showing; then say "NewOS is open"; return 0; fi
+      done
+      say "the TV said yes but does not show NewOS: $(get "$API/applications/$APP")"
+      return 1
+    fi
     sleep "$PAUSE"
-    [ "$sent" -ge 3 ] && break
   done
-  if showing; then say "NewOS is open"; return 0; fi
-  say "the TV did not confirm that NewOS opened"; return 1
+  say "the TV did not open NewOS"; return 1
 }
 
 case "$MODE" in
