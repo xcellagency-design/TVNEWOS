@@ -18,7 +18,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .ridge { left: -140px; top: 470px; width: 2200px; height: 710px; transform-origin: 1100px 130px; }
 #clock { left: 84px; top: 254px; white-space: nowrap; font-size: 470px; line-height: 470px; font-weight: 600;
   letter-spacing: -22px; transform-origin: 876px 346px; }
-#clock span { display: inline-block; vertical-align: top; margin: 84px 0 0 52px; font-size: 76px; line-height: 76px;
+#clock span { display: inline-block; vertical-align: top; margin: 84px 0 0 36px; font-size: 76px; line-height: 76px;
   font-weight: 600; letter-spacing: 0; text-shadow: none; }
 
 /* ---------- live weather: tiling textures that slide by exactly one tile ---------- */
@@ -103,9 +103,65 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .night #library, .night #settings { background: #060b16; }  .night #edge { background: #2b425f; }
 .night #clock { text-shadow: 2px 2px 0 #1f3c5c, 4px 4px 0 #1f3c5c, 6px 6px 0 #1f3c5c, 8px 8px 0 #1f3c5c, 10px 10px 0 #1f3c5c, 12px 12px 0 #1f3c5c, 14px 14px 0 #1f3c5c, 16px 16px 0 #1f3c5c, 18px 18px 0 #1f3c5c; }
 
+/* ---------- holidays ---------- */
+.xmas .sky { background-image: url(../img/xmas-sky.jpg); }
+.xmas .r0 { background-image: url(../img/xmas-0.webp); }
+.xmas .r1 { background-image: url(../img/xmas-1.webp); }
+.xmas .r2 { background-image: url(../img/xmas-2.webp); }
+.xmas .r3 { background-image: url(../img/xmas-3.webp); }
+.xmas .r4 { background-image: url(../img/xmas-4.webp); }
+.xmas .r5 { background-image: url(../img/xmas-5.webp); }
+.xmas .face { background: #8a1c26; }  .xmas .top { background: #eaf3f7; }  .xmas .side { background: #5a1018; }
+.xmas #library, .xmas #settings { background: #0a1d26; }  .xmas #edge { background: #eaf3f7; }
+.xmas #clock { text-shadow: 2px 2px 0 #a3222e, 4px 4px 0 #a3222e, 6px 6px 0 #a3222e, 8px 8px 0 #a3222e, 10px 10px 0 #a3222e, 12px 12px 0 #a3222e, 14px 14px 0 #a3222e, 16px 16px 0 #a3222e, 18px 18px 0 #a3222e; }
+.xmas #libgrid .face { box-shadow: 2px 2px 0 #eaf3f7, 4px 4px 0 #eaf3f7, 6px 6px 0 #eaf3f7, 8px 8px 0 #eaf3f7, 10px 10px 0 #eaf3f7; }
+.newyear .sky { background-image: url(../img/newyear-sky.jpg); }
+.newyear .r0 { background-image: url(../img/newyear-0.webp); }
+.newyear .r1 { background-image: url(../img/newyear-1.webp); }
+.newyear .r2 { background-image: url(../img/newyear-2.webp); }
+.newyear .r3 { background-image: url(../img/newyear-3.webp); }
+.newyear .r4 { background-image: url(../img/newyear-4.webp); }
+.newyear .r5 { background-image: url(../img/newyear-5.webp); }
+.newyear .face { background: #2c1838; }  .newyear .top { background: #d8ac56; }  .newyear .side { background: #1a0d23; }
+.newyear #library, .newyear #settings { background: #0d0815; }  .newyear #edge { background: #d8ac56; }
+.newyear #clock { text-shadow: 2px 2px 0 #a97a35, 4px 4px 0 #a97a35, 6px 6px 0 #a97a35, 8px 8px 0 #a97a35, 10px 10px 0 #a97a35, 12px 12px 0 #a97a35, 14px 14px 0 #a97a35, 16px 16px 0 #a97a35, 18px 18px 0 #a97a35; }
+.newyear #libgrid .face { box-shadow: 2px 2px 0 #d8ac56, 4px 4px 0 #d8ac56, 6px 6px 0 #d8ac56, 8px 8px 0 #d8ac56, 10px 10px 0 #d8ac56; }
+.xmas .lid { background-image: url(../img/xmas-lid.webp); }  .xmas .ground { background: linear-gradient(rgba(10,29,38,0), rgb(10,29,38) 45%); }
+#bulbs { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 84px; }
+.xmas #bulbs { display: block; }
+#bulbs i { position: absolute; left: 0; top: 0; width: 1920px; height: 84px; background: url(../img/xmas-lights-0.webp); }
+#bulbs i + i { background-image: url(../img/xmas-lights-1.webp); animation: blink 3s ease-in-out infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.fireworks { display: none; left: 0; top: 0; width: 1920px; height: 700px; }
+.newyear .fireworks { display: block; }
+.fireworks i { position: absolute; width: 560px; height: 560px; opacity: 0; animation: burst 5.200s ease-out infinite; }
+.f1 { left: 780px; top: -60px; background: url(../img/firework-0.webp); }
+.f2 { left: 330px; top: 170px; background: url(../img/firework-1.webp); animation-delay: 1.300s !important; }
+.f3 { left: 1330px; top: 90px; background: url(../img/firework-2.webp); animation-delay: 2.600s !important; }
+.f4 { left: 500px; top: 120px; background: url(../img/firework-0.webp); animation-delay: 3.900s !important; }
+@keyframes burst { 0% { opacity: 0; transform: scale(.05); } 6% { opacity: 1; } 30% { opacity: 1; transform: scale(.95); }
+  55%, 100% { opacity: 0; transform: scale(1.05) translate3d(0,40px,0); } }
+.still #bulbs i, .still .fireworks i { animation: none; }  .still .f1, .still .f3 { opacity: .8; }
+.asleep #bulbs { display: none; }
+
 /* ---------- home ---------- */
 #date { position: absolute; left: 96px; top: 72px; font-size: 38px; line-height: 64px; }
-#running { position: absolute; left: 96px; top: 136px; font-size: 38px; line-height: 52px; font-weight: 600; }
+#under { position: absolute; left: 96px; top: 132px; font-size: 38px; line-height: 52px; font-weight: 600; white-space: nowrap; }
+#holiday:not(:empty) { margin-right: 36px; }
+/* Four digits would run into the board, so that clock is smaller; its feet stay behind the same hill. */
+#clock.long { font-size: 372px; line-height: 372px; top: 332px; letter-spacing: -18px; transform-origin: 876px 268px; }
+#clock.long span { font-size: 62px; line-height: 62px; margin: 66px 0 0 36px; }
+
+/* The to-do list is a sign standing on the hills, made like the app slabs. */
+#board { position: absolute; left: 1236px; top: 262px; width: 588px; height: 330px; transform-style: preserve-3d;
+  transform: perspective(1500px) rotateY(-9deg); }
+#board .face { width: 588px; height: 330px; padding: 20px 32px 0; text-align: left; }
+#board .top { width: 588px; height: 26px; top: -26px; }
+#board .side { width: 26px; height: 330px; }  #board .side.l { left: -26px; }
+#board h3 { font-size: 42px; line-height: 52px; font-weight: 600; margin-bottom: 6px; }
+.job { font-size: 36px; line-height: 56px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.job b { display: inline-block; width: 46px; font-weight: 600; }
+.more { opacity: .8; }
 #topbar { position: absolute; right: 72px; top: 72px; font-size: 36px; line-height: 64px; }
 #topbar .item { display: inline-block; height: 64px; padding: 0 24px; border-radius: 6px; margin-left: 8px; }
 #topbar .name { display: inline-block; padding: 0 24px; font-weight: 600; }

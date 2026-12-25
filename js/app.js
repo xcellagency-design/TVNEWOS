@@ -4,7 +4,7 @@
   'use strict';
 
   var ON_TV = typeof window.tizen !== 'undefined';
-  var DAY_LOGIC = window.NEWOS_DAY;
+  var DAY_LOGIC = window.NEWOS_DAY, HOLIDAYS = window.NEWOS_HOLIDAYS;
   var CONFIG = window.NEWOS_CONFIG || {};
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
@@ -46,7 +46,7 @@
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('newos') || '{}') || {}; } catch (e) { saved = {}; }
     ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins', 'sun',
-      'tasks', 'alarms', 'timer', 'snooze', 'ringing', 'dim', 'link', 'aiKey', 'aiModel'].forEach(function (k) {
+      'tasks', 'alarms', 'timer', 'snooze', 'ringing', 'dim', 'link', 'aiKey', 'aiModel', 'holidays'].forEach(function (k) {
       S[k] = saved.hasOwnProperty(k) ? saved[k] : CONFIG[k];
     });
     if (S.motion === undefined) { S.motion = true; }
@@ -54,10 +54,49 @@
     if (!Array.isArray(S.tasks)) { S.tasks = []; }
     if (!Array.isArray(S.alarms)) { S.alarms = []; }
     if (typeof S.dim !== 'number') { S.dim = 1; }
+    if (!S.holidays) { S.holidays = 'auto'; }
   })();
   function save() {
     try { localStorage.setItem('newos', JSON.stringify(S)); } catch (e) {}
     tellPhone();
+    clearTimeout(backupTimer);
+    backupTimer = setTimeout(backup, 1500);
+  }
+  /* Installing an update wipes the app's own storage, so a copy is kept in the TV's documents
+     folder. Other apps could read that folder, so the assistant key is left out. */
+  var backupTimer = null, KEEP_FILE = 'newos-settings.json';
+  var started = Date.now(), restoring = false;
+  function backup() {
+    if (!ON_TV || restoring && Date.now() - started < 10000) { return; }   // never over a copy still being read
+    try {
+      var copy = JSON.parse(JSON.stringify(S));
+      delete copy.aiKey;
+      delete copy.ringing;
+      tizen.filesystem.resolve('documents', function (dir) {
+        var file;
+        try { file = dir.resolve(KEEP_FILE); } catch (e) { file = null; }
+        try {
+          (file || dir.createFile(KEEP_FILE)).openStream('w', function (out) { out.write(JSON.stringify(copy)); out.close(); }, function () {}, 'UTF-8');
+        } catch (e) {}
+      }, function () {}, 'rw');
+    } catch (e) {}
+  }
+  function restore() {                             // only after an update: nothing saved yet, but a copy exists
+    if (!ON_TV || localStorage.getItem('newos')) { return; }
+    restoring = true;
+    try {
+      tizen.filesystem.resolve('documents/' + KEEP_FILE, function (file) {
+        file.openStream('r', function (input) {
+          var text = input.read(file.fileSize), data;
+          input.close();
+          try { data = JSON.parse(text); } catch (e) { return; }
+          if (!data || typeof data !== 'object') { return; }
+          clearTimeout(backupTimer);
+          localStorage.setItem('newos', JSON.stringify(data));
+          location.reload();
+        }, function () {}, 'UTF-8');
+      }, function () {}, 'r');
+    } catch (e) {}
   }
 
   /* ---------- time and scenery ---------- */
@@ -85,19 +124,24 @@
     var d = new Date(), h = d.getHours();
     var time = clockText(h, d.getMinutes());
     var date = DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
-    if (time + S.clock24 !== clockShown) {         // repainting the big clock is costly, so only on change
-      clockShown = time + S.clock24;
-      $('clock').textContent = time;
-      if (!S.clock24) { $('clock').appendChild(el('span', '', h < 12 ? 'AM' : 'PM')); }
+    var holiday = HOLIDAYS.on(d), look = S.holidays === 'auto' ? holiday.look : S.holidays === 'off' ? '' : S.holidays;
+    var big = S.holidays === 'off' ? '' : holiday.big;
+    if ($('holiday').textContent !== holiday.name) { $('holiday').textContent = holiday.name; }
+    if (big || time + S.clock24 !== clockShown) {  // repainting the big clock is costly, so only on change
+      clockShown = big || time + S.clock24;
+      $('clock').textContent = big || time;
+      $('clock').className = !big && time.length > 4 ? 'long' : '';
+      if (!S.clock24 && !big) { $('clock').appendChild(el('span', '', h < 12 ? 'AM' : 'PM')); }
     }
     $('date').textContent = date;
-    var scene = S.scenery;
+    var scene = look || S.scenery;
     if (scene === 'auto') {
       scene = sunScene(d.getTime()) ||              // no city yet: use typical hours
         (h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night');
     }
-    var look = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + (sleeping ? ' asleep' : '') + airClass;
-    if ($('stage').className !== look) { $('stage').className = look; }
+    var air = look === 'xmas' ? ' snow' : look ? '' : airClass;   // always a white Christmas, and clear skies for fireworks
+    var classes = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + (sleeping ? ' asleep' : '') + air;
+    if ($('stage').className !== classes) { $('stage').className = classes; }
     if (sleeping) { paintSleep(); }
   }
 
@@ -198,6 +242,7 @@
     var k = name.toLowerCase().replace(/[^a-z0-9+]/g, '');
     return LOGOS.hasOwnProperty(k) ? LOGOS[k] : DRAWN.hasOwnProperty(k) ? ['#101010', DRAWN[k]] : null;
   }
+  var NO_PICTURE = ['primevideo'];                 // the TV only has a blank placeholder for these
   function solid(face) {                           // a slab: front, top, two sides, and its light on the ground
     var t = el('div', 'tile');
     t.appendChild(face);
@@ -213,7 +258,7 @@
       if (/^(TED|Tubi|Plex|Apple TV)$/i.test(name)) { t.classList.add('wordmark'); }   // the logo is the name
       t.setAttribute('data-tint', logo[0]);
       face.insertAdjacentHTML('afterbegin', '<svg class="logo" viewBox="0 0 24 24"><path fill-rule="evenodd" d="' + logo[1] + '"/></svg>');
-    } else if (icon) {                             // no logo of ours, so use the picture the TV has
+    } else if (icon && NO_PICTURE.indexOf(key(name)) < 0) {                         // no logo of ours, so use the picture the TV has
       var img = new Image();
       img.onload = function () { t.classList.add('pic'); face.insertBefore(img, face.firstChild); };
       img.src = icon.charAt(0) === '/' ? 'file://' + icon : icon;
@@ -536,6 +581,9 @@
     { label: 'Scenery', hint: 'Follows sunrise and sunset in your city, or stays on the one you like.',
       value: function () { return SCENE_NAMES[S.scenery]; },
       change: function (d) { S.scenery = step(SCENES, S.scenery, d); tick(); } },
+    { label: 'Holiday designs', hint: 'Automatic changes the screen on the day itself. Pick one to see it now.',
+      value: function () { return { auto: 'Automatic', off: 'Off', xmas: 'Christmas', newyear: 'New Year' }[S.holidays]; },
+      change: function (d) { S.holidays = step(['auto', 'xmas', 'newyear', 'off'], S.holidays, d); tick(); } },
     { label: '3D motion', hint: 'Moving camera, rain and snow. Turn this off if your TV feels slow.',
       value: function () { return S.motion ? 'On' : 'Off'; },
       change: function () { S.motion = !S.motion; tick(); camera(-130, 0, .12); } },
@@ -559,7 +607,7 @@
     add('WIFI_NETWORK', function (v) { return v.status === 'ON' ? [['Wi-Fi', v.ssid], ['Address', v.ipAddress]] : []; });
     add('ETHERNET_NETWORK', function (v) { return [['Cable address', v.ipAddress]]; });
   }, rows: function () {
-    return [{ label: 'NewOS', value: function () { return 'Version 1.1'; }, run: function () {} }].concat(facts.map(function (f) {
+    return [{ label: 'NewOS', value: function () { return 'Version 1.2'; }, run: function () {} }].concat(facts.map(function (f) {
       return { label: f[0], value: function () { return f[1]; }, run: function () {} };
     }));
   } };
@@ -631,6 +679,25 @@
     var open = S.tasks.filter(function (t) { return !t.done; }).length;
     var words = open ? open + ' to do' : 'Today';
     if ($('todo').textContent !== words) { $('todo').textContent = words; fitTop(); }
+    var board = $('board'), list = S.tasks.filter(function (t) { return !t.done; });
+    var shown = JSON.stringify(list);
+    if (board.getAttribute('data-shown') !== shown) {
+      board.setAttribute('data-shown', shown);
+      board.textContent = '';
+      var face = el('div', 'face');
+      face.appendChild(el('h3', '', 'To do'));
+      list.slice(0, list.length > 4 ? 3 : 4).forEach(function (t, i) {
+        var row = el('div', 'job');
+        row.appendChild(el('b', '', (i + 1) + '.'));
+        row.appendChild(el('span', '', t.text));
+        face.appendChild(row);
+      });
+      if (list.length > 4) { face.appendChild(el('div', 'job more', 'and ' + (list.length - 3) + ' more')); }
+      if (!list.length) { face.appendChild(el('div', 'job more', S.tasks.length ? 'All done for today' : 'Choose Today to add a task')); }
+      board.appendChild(face);
+      board.appendChild(el('div', 'top'));
+      board.appendChild(el('div', 'side l'));
+    }
     $('running').textContent = S.timer ? 'Timer ' + DAY_LOGIC.left(S.timer.end, Date.now()) : '';
   }
 
@@ -908,6 +975,7 @@
       if (d.ring) { ring(d.ring); }
       if (d.missed.length) { toast('Missed while NewOS was closed: ' + d.missed.join(', ')); }
     }
+    if (/:/.test($('holiday').textContent) || /^\d+$/.test($('clock').textContent)) { tick(); }   // the New Year countdown
     if (S.timer) { paintToday(); if (page === TODAY) { redraw(); } }
   }
   /* Also ask the TV to open NewOS when something is due, in case another app is on screen.
@@ -1078,6 +1146,7 @@
   window.addEventListener('resize', fit);
   fit(); camera(0, 70, .35); tick(); buildTop(); buildSites(); loadWeather(); loadApps();
   if (S.ringing && Date.now() - S.ringing.at < DAY_LOGIC.LATE) { ring(S.ringing); }   // restarted while ringing
+  restore();
   second();
   planSystemAlarms();
   if (S.link) { linkOn(); }

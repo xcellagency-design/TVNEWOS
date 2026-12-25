@@ -21,6 +21,11 @@ It runs as a full-screen app on top of Samsung's system. It does not replace the
 - **Ask**: an assistant that answers and can set alarms, timers and tasks, change the volume or open apps.
   It uses Google Gemini with your own free key
 - Settings for volume, name, city, temperature, clock, scenery, 3D motion and screensaver.
+- A to-do board on Home with the day's tasks.
+- The holiday under the date, with a Christmas design on December 24 and 25 and a New Year design with
+  fireworks and a midnight countdown (`js/holidays.js`). Settings → Home screen can preview or turn them off.
+- Settings and tasks are copied to the TV's documents folder, so an update doesn't lose them. The
+  assistant key is not copied. The phone remote's pairing code is, and other apps on the TV could read it.
   Turn 3D motion off if the TV feels slow
 
 Remote: arrows move, OK opens, Back goes back. In All apps, hold OK to add an app to Home
