@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; connect-src wss://broker.emqx.io:8084 wss://broker.hivemq.com:8884; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#060b16">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NewOS">
+<title>NewOS remote</title>
+<link rel="icon" href="../icon.png">
+<link rel="apple-touch-icon" href="../icon.png">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<header><h1>NewOS</h1><p id="status" role="status">Connecting</p></header>
+
+<main id="unpaired" hidden>
+  <h2>Connect to your TV</h2>
+  <p>On the TV, open Settings, then Phone remote, and turn it on. Then point this phone’s camera at the code.</p>
+</main>
+
+<main id="app" hidden>
+  <div id="ring" class="alert" hidden><strong id="ringlabel"></strong><button id="ringstop">Stop</button><button id="ringsnooze">Snooze</button></div>
+  <form id="typing" class="line" hidden><label for="typetext" id="typelabel"></label><div><input id="typetext" autocomplete="off"><button>Send</button></div></form>
+
+  <section id="remote">
+    <div id="pad">
+      <button data-key="up" aria-label="Up"><svg viewBox="0 0 24 24"><path d="M5 15l7-7 7 7"/></svg></button>
+      <button data-key="left" aria-label="Left"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
+      <button data-key="ok">OK</button>
+      <button data-key="right" aria-label="Right"><svg viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></svg></button>
+      <button data-key="down" aria-label="Down"><svg viewBox="0 0 24 24"><path d="M5 9l7 7 7-7"/></svg></button>
+    </div>
+    <div class="pair"><button data-key="back">Back</button><button id="home">Home</button></div>
+    <div id="sound"><label for="volume">Volume <output id="level"></output></label><input id="volume" type="range" min="0" max="100"><button id="mute">Mute</button></div>
+    <button id="sleep" class="wide">Sleep mode</button>
+  </section>
+
+  <section id="today" hidden>
+    <form id="addtask" class="line"><label for="tasktext">New task</label><div><input id="tasktext" maxlength="80" autocomplete="off"><button>Add</button></div></form>
+    <ul id="tasks"></ul>
+    <h2>Timer</h2>
+    <p id="timerleft" hidden></p>
+    <div class="pair" id="timers"><button data-min="5">5 min</button><button data-min="10">10 min</button><button data-min="20">20 min</button><button data-min="60">1 hour</button></div>
+    <button id="timerstop" class="wide" hidden>Stop timer</button>
+    <h2>Alarms</h2>
+    <ul id="alarms"></ul>
+    <form id="addalarm" class="line"><label for="alarmtime">New alarm</label><div><input id="alarmtime" type="time" value="07:00" required>
+      <select id="alarmrepeat" aria-label="Repeat"><option value="once">Once</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekends">Weekends</option></select><button>Set</button></div></form>
+  </section>
+
+  <section id="apps" hidden><ul id="applist"></ul></section>
+
+  <section id="ask" hidden>
+    <form id="askform" class="line"><label for="asktext">Ask, or tell the TV what to do</label><div><input id="asktext" maxlength="500" autocomplete="off"><button>Ask</button></div></form>
+    <p id="answer" aria-live="polite"></p>
+    <details id="keybox"><summary>Assistant key</summary>
+      <p>Get a free key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">aistudio.google.com</a> and paste it here. It is locked, sent to your TV and kept there.</p>
+      <form id="keyform" class="line"><label for="keytext">Key</label><div><input id="keytext" type="password" autocomplete="off"><button>Save</button></div></form>
+    </details>
+  </section>
+</main>
+
+<nav id="tabs" hidden>
+  <button data-tab="remote" aria-current="page">Remote</button><button data-tab="today">Today</button><button data-tab="apps">Apps</button><button data-tab="ask">Ask</button>
+</nav>
+<script src="../js/lib/nacl.min.js"></script>
+<script src="../js/link.js"></script>
+<script src="phone.js"></script>
+</body>
+</html>

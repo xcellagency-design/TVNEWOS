@@ -14,7 +14,13 @@ It runs as a full-screen app on top of Samsung's system. It does not replace the
 - A screensaver that hides the interface and glides slowly through the landscape
 - A curved shelf of solid 3D slabs with your apps, and an All apps page with everything installed on the TV
 - Links to websites, opened in the TV browser
-- Settings for name, city, temperature, clock, scenery, 3D motion and screensaver.
+- **Today**: tasks for the day, timers, and alarms with snooze. They ring while NewOS is on screen;
+  it also asks the TV to open NewOS when an alarm is due, which not every TV may allow
+- **Sleep**: a nearly black screen with only a dim time and weather. Up and down change the brightness
+- **Phone remote**: arrows, volume, typing, tasks, alarms and apps from a phone, while NewOS is on screen
+- **Ask**: an assistant that answers and can set alarms, timers and tasks, change the volume or open apps.
+  It uses Google Gemini with your own free key
+- Settings for volume, name, city, temperature, clock, scenery, 3D motion and screensaver.
   Turn 3D motion off if the TV feels slow
 
 Remote: arrows move, OK opens, Back goes back. In All apps, hold OK to add an app to Home
@@ -47,6 +53,16 @@ The Mac and the TV must be on the same Wi-Fi network.
 6. **Start in NewOS.** On the TV turn on **Settings → General → Smart Features → Autorun
    Last App**, so the TV opens NewOS when it is switched on with NewOS as the last app used.
 
+## Phone remote
+
+The phone page is the `phone` folder, served by GitHub Pages. Turn that on once: in this repository open
+**Settings → Pages**, choose **Deploy from a branch**, pick the default branch and **/ (root)**, and **Save**.
+Then on the TV open **Settings → Phone remote**, turn it on, and scan the code.
+
+The TV and phone meet at two free public message relays (EMQX and HiveMQ). Messages are encrypted with
+a secret that is only in the code on your TV, so keep that code private. The relays can still see that
+something is sent, and when. **Disconnect all phones** makes a new code.
+
 ## Change the defaults
 
 Edit `js/config.js` before installing: name, weather city, units, scenery, websites and the
@@ -54,4 +70,5 @@ apps first placed on Home. `tools/make_scenery.py` and
 `tools/make_weather.py` redraw the pictures.
 
 App logos come from Simple Icons (CC0); each brand owns its logo.
+Encryption is TweetNaCl.js (Unlicense) and the QR codes are drawn by qrcode-generator (MIT).
 The typeface is Bricolage Grotesque, under the SIL Open Font License (`fonts/LICENSE.txt`).

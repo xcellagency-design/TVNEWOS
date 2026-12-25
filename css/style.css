@@ -105,6 +105,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 
 /* ---------- home ---------- */
 #date { position: absolute; left: 96px; top: 72px; font-size: 38px; line-height: 64px; }
+#running { position: absolute; left: 96px; top: 136px; font-size: 38px; line-height: 52px; font-weight: 600; }
 #topbar { position: absolute; right: 72px; top: 72px; font-size: 36px; line-height: 64px; }
 #topbar .item { display: inline-block; height: 64px; padding: 0 24px; border-radius: 6px; margin-left: 8px; }
 #topbar .name { display: inline-block; padding: 0 24px; font-weight: 600; }
@@ -193,6 +194,18 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
   transform-origin: 100% 50%; transform: perspective(1800px) rotateY(-7deg); outline: 1px solid transparent; animation: swing .5s cubic-bezier(.2,.8,.2,1); }
 #edge { position: absolute; left: -12px; top: 0; width: 12px; height: 100%; }
 #settings h2 { margin: 0 24px 36px; }
+#optview { height: 740px; overflow: hidden; }
+#opts { position: relative; transition: transform .2s ease-out; }
+.opt .label { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.opt.task { padding-left: 82px; }
+.box { position: absolute; left: 24px; top: 16px; width: 38px; height: 38px; fill: none; stroke: currentColor; stroke-width: 2; }
+.tick { display: none; stroke-width: 3; }
+.done .tick { display: block; }
+.done .label { opacity: .6; text-decoration: line-through; }
+.note { margin: 32px 24px 0; font-size: 32px; line-height: 44px; }
+.note .answer, .answer { font-size: 38px; line-height: 52px; }
+.qr { width: 380px; height: 380px; margin-bottom: 24px; background: #fff; border-radius: 6px; overflow: hidden; }
+.qr svg { display: block; width: 100%; height: 100%; }
 .opt { position: relative; height: 70px; line-height: 70px; padding: 0 24px; margin-bottom: 8px;
   border-radius: 6px; font-size: 36px; }
 .opt .val { position: absolute; right: 24px; top: 0; max-width: 430px; overflow: hidden;
@@ -212,6 +225,21 @@ h2 { font-size: 72px; line-height: 80px; font-weight: 600; letter-spacing: -2px;
 #home, #library, #settings { transition: opacity .8s; }
 .resting #home, .resting #library, .resting #settings { opacity: 0; }
 .resting #world > div { transition: transform 11s ease-in-out; }
+
+/* ---------- sleep mode: everything else is switched off, so the TV has almost nothing to light ---------- */
+#night { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; background: #000; }
+.asleep #night { display: block; }
+.asleep #world, .asleep #home, .asleep #library, .asleep #settings { display: none; }
+#sleepview { position: absolute; left: 0; top: 340px; width: 1920px; text-align: center; color: #ffb27a; }
+#sleeptime { font-size: 260px; line-height: 280px; letter-spacing: -10px; }
+#sleepsky { font-size: 52px; line-height: 72px; }
+.asleep #toast { background: #000; color: #5a4030; }
+
+/* ---------- an alarm or timer going off ---------- */
+#ring { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; padding-top: 270px; text-align: center; background: #000; }
+#ringlabel { font-size: 60px; line-height: 80px; font-weight: 600; }
+#ringtime { font-size: 300px; line-height: 340px; font-weight: 600; letter-spacing: -12px; }
+#ringkeys { font-size: 38px; line-height: 60px; margin-top: 40px; }
 
 /* ---------- short messages ---------- */
 #toast { position: absolute; left: 50%; bottom: 72px; padding: 0 36px; height: 76px; line-height: 76px;

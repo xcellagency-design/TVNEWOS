@@ -4,6 +4,7 @@
   'use strict';
 
   var ON_TV = typeof window.tizen !== 'undefined';
+  var DAY_LOGIC = window.NEWOS_DAY;
   var CONFIG = window.NEWOS_CONFIG || {};
   var DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
   var MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August',
@@ -44,13 +45,20 @@
   (function () {
     var saved = {};
     try { saved = JSON.parse(localStorage.getItem('newos') || '{}') || {}; } catch (e) { saved = {}; }
-    ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins', 'sun'].forEach(function (k) {
+    ['name', 'city', 'units', 'clock24', 'scenery', 'motion', 'saverMinutes', 'pins', 'sun',
+      'tasks', 'alarms', 'timer', 'snooze', 'ringing', 'dim', 'link', 'aiKey', 'aiModel'].forEach(function (k) {
       S[k] = saved.hasOwnProperty(k) ? saved[k] : CONFIG[k];
     });
     if (S.motion === undefined) { S.motion = true; }
     if (SCENES.indexOf(S.scenery) < 0) { S.scenery = 'auto'; }
+    if (!Array.isArray(S.tasks)) { S.tasks = []; }
+    if (!Array.isArray(S.alarms)) { S.alarms = []; }
+    if (typeof S.dim !== 'number') { S.dim = 1; }
   })();
-  function save() { try { localStorage.setItem('newos', JSON.stringify(S)); } catch (e) {} }
+  function save() {
+    try { localStorage.setItem('newos', JSON.stringify(S)); } catch (e) {}
+    tellPhone();
+  }
 
   /* ---------- time and scenery ---------- */
   function two(n) { return n < 10 ? '0' + n : '' + n; }
@@ -71,9 +79,11 @@
     return light > 0 && light < DAY - 105 * MIN ? { rise: rise, set: set } : null;
   }
   var clockShown = '', saverOn = false;
+  function clockText(h, m) { return S.clock24 ? two(h) + ':' + two(m) : (h % 12 || 12) + ':' + two(m); }
+  function timeText(h, m) { return clockText(h, m) + (S.clock24 ? '' : h < 12 ? ' AM' : ' PM'); }
   function tick() {
-    var d = new Date(), h = d.getHours(), m = two(d.getMinutes());
-    var time = S.clock24 ? two(h) + ':' + m : (h % 12 || 12) + ':' + m;
+    var d = new Date(), h = d.getHours();
+    var time = clockText(h, d.getMinutes());
     var date = DAYS[d.getDay()] + ', ' + MONTHS[d.getMonth()] + ' ' + d.getDate();
     if (time + S.clock24 !== clockShown) {         // repainting the big clock is costly, so only on change
       clockShown = time + S.clock24;
@@ -86,8 +96,9 @@
       scene = sunScene(d.getTime()) ||              // no city yet: use typical hours
         (h >= 5 && h < 9 ? 'dawn' : h >= 9 && h < 17 ? 'day' : h >= 17 && h < 20 ? 'dusk' : 'night');
     }
-    var look = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + airClass;
+    var look = scene + (S.motion ? '' : ' still') + (saverOn ? ' resting' : '') + (sleeping ? ' asleep' : '') + airClass;
     if ($('stage').className !== look) { $('stage').className = look; }
+    if (sleeping) { paintSleep(); }
   }
 
   /* ---------- camera: near layers move and grow more than far ones ---------- */
@@ -123,7 +134,14 @@
     x.onerror = x.ontimeout = function () { done(null); };
     x.send();
   }
-  function setWeather(text) { weatherText = text; $('weather').textContent = text; }
+  function setWeather(text) { weatherText = text; fitTop(); }
+  function fitTop() {                              // long weather gives up its city, then our name, before touching the date
+    var room = 1920 - 72 - 96 - 48 - $('date').offsetWidth, name = document.querySelector('.name');
+    name.style.display = '';
+    $('weather').textContent = weatherText;
+    if ($('topbar').offsetWidth > room) { $('weather').textContent = weatherText.split(' in ')[0]; }
+    if ($('topbar').offsetWidth > room) { name.style.display = 'none'; }
+  }
   function loadWeather() {
     var run = ++weatherRun, units = S.units;
     if (!S.city) { forecast = null; airClass = ''; S.sun = null; tick(); setWeather('Add your city for weather'); return; }
@@ -256,13 +274,19 @@
     var bar = $('topbar');
     bar.textContent = '';
     bar.appendChild(el('span', 'name', S.name || 'NewOS'));
-    var w = el('span', 'item', weatherText), s = el('span', 'item', 'Settings');
-    w.id = 'weather';
-    bar.appendChild(w); bar.appendChild(s);
     zones.top = [
-      { node: w, open: function () { if (forecast) { openForecast(); } else { openSettings('city'); } } },
-      { node: s, open: function () { openSettings(); } }
-    ];
+      ['weather', weatherText, function () { if (forecast) { openForecast(); } else { openSettings('city'); } }],
+      ['todo', '', function () { openPage(TODAY); }],
+      ['ask', 'Ask', function () { openPage(ASK); }],
+      ['sleep', 'Sleep', startSleep],
+      ['set', 'Settings', function () { openSettings(); }]
+    ].map(function (t) {
+      var n = el('span', 'item', t[1]);
+      n.id = t[0];
+      bar.appendChild(n);
+      return { node: n, open: t[2] };
+    });
+    paintToday();
   }
   function rise() {                                // new slabs lie flat, then stand up one after another
     zones.apps.forEach(function (item, i) {
@@ -445,12 +469,66 @@
     buildShelf();
   }
 
-  /* ---------- settings ---------- */
-  var optNodes = [], optPos = 0, editing = null;
+  /* ---------- the panel: settings, today, assistant ----------
+     A page is { title, rows(), note(), back }. A row is one of
+       change(d)      left and right change it, OK steps forward
+       input          { value, save(text) }: OK opens the keyboard
+       run()          OK does it
+     and may have value(), hint, hold(), gap, done (true or false draws a tick box). */
+  var page = null, rows = [], optNodes = [], optPos = 0, optScroll = 0, editing = null;
   function step(list, value, d) { return list[(list.indexOf(value) + d + list.length) % list.length]; }
-  var OPTIONS = [
-    { label: 'Name', text: 'name', hint: 'What your TV calls itself on the home screen.', after: function () { buildTop(); } },
-    { label: 'City', text: 'city', hint: 'Used for the weather on the home screen.', after: function () { forecast = null; airClass = ''; S.sun = null; save(); tick(); setWeather(''); loadWeather(); } },
+  function go(label, target, hint) { return { label: label, hint: hint, arrow: true, run: function () { openPage(target); } }; }
+  function setting(k, label, hint, after) {
+    return { label: label, field: k, hint: hint,
+      input: { value: S[k], save: function (text) { S[k] = text; save(); after(); } } };
+  }
+
+  /* ---------- volume ---------- */
+  var audio = (function () {
+    var level = 20, mute = false;                  // stands in for the TV when trying this on a computer
+    if (!ON_TV) {
+      return { get: function () { return level; }, set: function (n) { level = n; }, muted: function () { return mute; }, mute: function (on) { mute = on; } };
+    }
+    var a = null;
+    try { a = tizen.tvaudiocontrol; a.getVolume(); } catch (e) { return null; }
+    return {
+      get: function () { try { return a.getVolume(); } catch (e) { return 0; } },
+      set: function (n) { try { a.setVolume(n); } catch (e) { toast('The TV didn’t allow that'); } },
+      muted: function () { try { return a.isMute(); } catch (e) { return false; } },
+      mute: function (on) { try { a.setMute(on); } catch (e) { toast('The TV didn’t allow that'); } }
+    };
+  })();
+  function setVolume(n) {
+    if (!audio) { return; }
+    if (audio.muted()) { audio.mute(false); }
+    audio.set(clamp(Math.round(n), 0, 100));
+    tellPhone();
+  }
+
+  /* ---------- pages: settings ---------- */
+  var SETTINGS = { title: 'Settings', rows: function () {
+    var list = [], own = null;
+    if (audio) {
+      list.push({ label: 'Volume', value: function () { return audio.muted() ? 'Muted' : String(audio.get()); },
+        change: function (d) { setVolume(audio.get() + d); } });
+      list.push({ label: 'Mute', value: function () { return audio.muted() ? 'On' : 'Off'; },
+        change: function () { audio.mute(!audio.muted()); tellPhone(); } });
+    }
+    list.push(go('Home screen', LOOK, 'Name, city, clock, scenery and screensaver.'));
+    list.push(go('Phone remote', PHONE, 'Control NewOS and add tasks from your phone.'));
+    list.push(go('AI assistant', AI_SETUP, 'Turn on Ask with a free key from Google.'));
+    list.push(go('About this TV', ABOUT, 'Free space, network and model.'));
+    everyApp.forEach(function (a) { if (!own && /^(tv )?settings$/i.test(a.name)) { own = a; } });
+    if (own) {
+      list.push({ label: 'Samsung’s own settings', hint: 'Picture, sound and Wi-Fi can only be changed there.', run: function () { openApp(own); } });
+    }
+    list.push({ label: 'Start the screensaver now', gap: true, run: function () { closePanel(); showSaver(); } });
+    list.push({ label: 'Close and go to Samsung’s home', run: exitApp });
+    return list;
+  } };
+  var LOOK = { title: 'Home screen', back: SETTINGS, rows: function () { return [
+    setting('name', 'Name', 'What your TV calls itself on the home screen.', buildTop),
+    setting('city', 'City', 'Used for the weather on the home screen.', function () { forecast = null; airClass = ''; S.sun = null; save(); tick(); setWeather(''); loadWeather(); }),
     { label: 'Temperature', value: function () { return S.units === 'C' ? 'Celsius' : 'Fahrenheit'; },
       change: function () { S.units = S.units === 'C' ? 'F' : 'C'; setWeather(''); loadWeather(); } },
     { label: 'Clock', value: function () { return S.clock24 ? '24-hour' : '12-hour'; },
@@ -462,79 +540,443 @@
       value: function () { return S.motion ? 'On' : 'Off'; },
       change: function () { S.motion = !S.motion; tick(); camera(-130, 0, .12); } },
     { label: 'Screensaver', value: function () { return S.saverMinutes ? 'After ' + S.saverMinutes + ' minutes' : 'Off'; },
-      change: function (d) { S.saverMinutes = step(SAVER_STEPS, S.saverMinutes, d); } },
-    { label: 'Start the screensaver now', gap: true, run: function () { closeSettings(); showSaver(); } },
-    { label: 'Close and go to Samsung’s home', run: exitApp }
-  ];
+      change: function (d) { S.saverMinutes = step(SAVER_STEPS, S.saverMinutes, d); } }
+  ]; } };
+  var facts = [];
+  var ABOUT = { title: 'About this TV', back: SETTINGS, open: function () {
+    facts = [];
+    function add(prop, read) {
+      try {
+        tizen.systeminfo.getPropertyValue(prop, function (v) {
+          try { read(v).forEach(function (f) { if (f[1]) { facts.push(f); } }); } catch (e) {}
+          redraw();
+        }, function () {});
+      } catch (e) {}
+    }
+    function size(n) { return n > 1e9 ? (n / 1e9).toFixed(1) + ' GB' : Math.round(n / 1e6) + ' MB'; }
+    add('STORAGE', function (v) { return [['Free space', size(v.units[0].availableCapacity) + ' of ' + size(v.units[0].capacity)]]; });
+    add('BUILD', function (v) { return [['Model', v.model]]; });
+    add('WIFI_NETWORK', function (v) { return v.status === 'ON' ? [['Wi-Fi', v.ssid], ['Address', v.ipAddress]] : []; });
+    add('ETHERNET_NETWORK', function (v) { return [['Cable address', v.ipAddress]]; });
+  }, rows: function () {
+    return [{ label: 'NewOS', value: function () { return 'Version 1.1'; }, run: function () {} }].concat(facts.map(function (f) {
+      return { label: f[0], value: function () { return f[1]; }, run: function () {} };
+    }));
+  } };
+
+  /* ---------- pages: today ---------- */
+  var newId = 0;
+  function makeId() { return Date.now().toString(36) + (newId++); }
+  function byId(list, id) { return list.filter(function (x) { return x.id === id; })[0]; }
+  function planChanged() { save(); paintToday(); planSystemAlarms(); redraw(); }
+  function addTask(text) {
+    text = String(text || '').trim().slice(0, 80);
+    if (!text) { return ''; }
+    S.tasks.push({ id: makeId(), text: text, done: 0 });
+    planChanged();
+    return 'Added “' + text + '”';
+  }
+  function toggleTask(id) { var t = byId(S.tasks, id); if (t) { t.done = t.done ? 0 : Date.now(); planChanged(); } }
+  function removeFrom(k, id) { S[k] = S[k].filter(function (x) { return x.id !== id; }); planChanged(); }
+  function setAlarm(a) { a.on = true; a.next = DAY_LOGIC.nextRing(a, Date.now()); planChanged(); }
+  function addAlarm(h, m, repeat) {
+    var a = { id: makeId(), h: h, m: m, repeat: repeat, on: true };
+    S.alarms.push(a);
+    setAlarm(a);
+    return a;
+  }
+  function flipAlarm(id) { var a = byId(S.alarms, id); if (a) { if (a.on) { a.on = false; planChanged(); } else { setAlarm(a); } } }
+  function startTimer(mins) {
+    S.timer = { mins: mins, end: Date.now() + mins * MIN };
+    planChanged();
+    return mins + ' minute timer started';
+  }
+  function stopTimer() { S.timer = null; planChanged(); }
+  var ALARM_NOTE = 'Rings while NewOS is on screen, also in Sleep mode.';
+  var timerPick = 10, TIMER_STEPS = [1, 3, 5, 10, 15, 20, 30, 45, 60, 90, 120];
+  var TODAY = { title: 'Today', rows: function () {
+    var list = [{ label: 'Add a task', input: { value: '', save: addTask } }];
+    S.tasks.forEach(function (t) {
+      list.push({ label: t.text, done: !!t.done, hint: 'OK ticks it off. Hold OK to delete it.',
+        run: function () { toggleTask(t.id); }, hold: function () { removeFrom('tasks', t.id); } });
+    });
+    if (S.timer) {
+      list.push({ label: 'Timer', gap: true, hint: 'Press OK to stop it.', value: function () { return S.timer ? DAY_LOGIC.left(S.timer.end, Date.now()) : ''; }, run: stopTimer });
+    } else {
+      list.push({ label: 'Timer', gap: true, hint: 'Left and right change the time. OK starts it.', value: function () { return timerPick + ' minutes'; },
+        change: function (d) { timerPick = step(TIMER_STEPS, timerPick, d); }, run: function () { toast(startTimer(timerPick)); } });
+    }
+    S.alarms.forEach(function (a) {
+      list.push({ label: 'Alarm ' + timeText(a.h, a.m), hint: 'OK changes it. Hold OK to delete it.', arrow: true,
+        value: function () { return a.on ? DAY_LOGIC.REPEAT_NAMES[a.repeat] : 'Off'; },
+        run: function () { editAlarm(a); }, hold: function () { removeFrom('alarms', a.id); } });
+    });
+    list.push({ label: 'New alarm', hint: ALARM_NOTE, arrow: true, run: function () { editAlarm(addAlarm(7, 0, 'daily')); } });
+    return list;
+  } };
+  function editAlarm(a) {
+    var DAY_MIN = 1440;
+    function move(mins) { var t = (a.h * 60 + a.m + mins + DAY_MIN) % DAY_MIN; a.h = Math.floor(t / 60); a.m = t % 60; setAlarm(a); }
+    openPage({ title: 'Alarm', back: TODAY, rows: function () { return [
+      { label: 'Hour', value: function () { return timeText(a.h, a.m); }, change: function (d) { move(d * 60); } },
+      { label: 'Minutes', value: function () { return ':' + two(a.m); }, change: function (d) { move(d * 5); } },
+      { label: 'Repeat', value: function () { return DAY_LOGIC.REPEAT_NAMES[a.repeat]; },
+        change: function (d) { a.repeat = step(DAY_LOGIC.REPEATS, a.repeat, d); setAlarm(a); } },
+      { label: 'Alarm is', value: function () { return a.on ? 'On' : 'Off'; }, hint: ALARM_NOTE, change: function () { flipAlarm(a.id); } },
+      { label: 'Done', gap: true, run: function () { openPage(TODAY); } },
+      { label: 'Delete this alarm', run: function () { removeFrom('alarms', a.id); openPage(TODAY); } }
+    ]; } });
+  }
+  function paintToday() {
+    var open = S.tasks.filter(function (t) { return !t.done; }).length;
+    var words = open ? open + ' to do' : 'Today';
+    if ($('todo').textContent !== words) { $('todo').textContent = words; fitTop(); }
+    $('running').textContent = S.timer ? 'Timer ' + DAY_LOGIC.left(S.timer.end, Date.now()) : '';
+  }
+
+  /* ---------- pages: phone ---------- */
+  var PHONE = { title: 'Phone remote', back: SETTINGS, rows: function () {
+    var list = [{ label: 'Phone remote', value: function () { return S.link ? 'On' : 'Off'; },
+      hint: 'Your phone and TV meet at a free public relay. Everything is locked first, so only your phone and TV can read it.',
+      change: function () { if (S.link) { linkOff(); S.link = ''; } else { S.link = NEWOS_LINK.newCode(); linkOn(); } } }];
+    if (S.link) {
+      list.push({ label: 'Disconnect all phones', hint: 'Makes a new code. Phones you used before stop working.',
+        run: function () { linkOff(); S.link = NEWOS_LINK.newCode(); save(); linkOn(); toast('Scan the new code to connect'); redraw(); } });
+    }
+    return list;
+  }, note: function () {
+    if (!S.link) { return null; }
+    var box = el('div', 'qr'), q = qrcode(0, 'M');
+    q.addData((CONFIG.phonePage || '') + '#' + S.link);
+    q.make();
+    box.innerHTML = q.createSvgTag({ cellSize: 4, margin: 16, scalable: true });
+    var wrap = el('div');
+    wrap.appendChild(box);
+    wrap.appendChild(el('p', '', 'Point your phone’s camera at this code. Keep it private: anyone who scans it can control NewOS.'));
+    return wrap;
+  } };
+
+  /* ---------- pages: assistant ---------- */
+  var talk = [], answer = '', thinking = false;
+  var AI_SETUP = { title: 'AI assistant', back: SETTINGS, rows: function () {
+    return [{ label: 'Key', value: function () { return S.aiKey ? 'Added' : 'Not set'; },
+      hint: 'Easiest from the phone remote, where you can paste it.', input: { value: '', long: true, save: setKey } }]
+      .concat(S.aiKey ? [{ label: 'Remove the key', run: function () { setKey(''); } }] : []);
+  }, note: function () {
+    return el('p', '', 'The assistant is Google’s Gemini. Get a free key at aistudio.google.com, no card needed. ' +
+      'Your questions, today’s tasks, the weather and your app names go to Google, which may use them to improve its products.');
+  } };
+  function setKey(text) { S.aiKey = String(text || '').replace(/\s/g, ''); S.aiModel = ''; save(); redraw(); }
+  var ASK = { title: 'Ask', rows: function () {
+    return S.aiKey ? [{ label: 'Ask something', hint: 'Try “wake me at 7 on weekdays” or “set a pasta timer”.', input: { value: '', long: true, save: ask } }]
+      : [go('Set up the assistant', AI_SETUP)];
+  }, note: function () { return el('p', 'answer', thinking ? 'Thinking' : answer); } };
+  function ask(question) {
+    question = String(question || '').trim().slice(0, 500);
+    if (!question || thinking) { return; }
+    if (!S.aiKey) { answer = 'Add a free key first, in Settings, AI assistant.'; tellPhone(); redraw(); return; }
+    var now = new Date();
+    var about = 'Now: ' + DAYS[now.getDay()] + ' ' + MONTHS[now.getMonth()] + ' ' + now.getDate() + ', ' + two(now.getHours()) + ':' + two(now.getMinutes()) +
+      '. Weather: ' + (weatherText.indexOf('°') > 0 ? weatherText.split(' in ')[0] : 'unknown') +
+      '. Tasks: ' + (S.tasks.map(function (t) { return t.text + (t.done ? ' (done)' : ''); }).join('; ') || 'none') +
+      '. Alarms: ' + (S.alarms.filter(function (a) { return a.on; }).map(function (a) { return two(a.h) + ':' + two(a.m) + ' ' + a.repeat; }).join('; ') || 'none') +
+      '. Apps: ' + apps.map(function (a) { return a.name; }).join(', ') + '.';
+    thinking = true;
+    talk = talk.concat({ who: 'user', text: question }).slice(-9);   // odd, so it always starts with a question
+    tellPhone(); redraw();
+    NEWOS_AI.ask(S.aiKey, S.aiModel, about, talk, function (error, reply, model) {
+      thinking = false;
+      if (error) { talk.pop(); answer = error; }
+      else {
+        if (model !== S.aiModel) { S.aiModel = model; save(); }
+        var did = reply.actions.map(act).filter(Boolean).join('. ');
+        answer = reply.say || did || 'Done';
+        talk.push({ who: 'model', text: answer });
+        if (did && screen !== 'settings') { toast(did); }
+      }
+      tellPhone(); redraw();
+    });
+  }
+  /* What the assistant and the phone may do. Anything else is ignored. Returns what happened. */
+  function act(a) {
+    if (!a || typeof a !== 'object') { return ''; }
+    if (a.type === 'task') { return addTask(a.text); }
+    if (a.type === 'timer') {
+      var mins = Math.round(Number(a.minutes));
+      return mins >= 1 && mins <= 1440 ? startTimer(mins) : '';
+    }
+    if (a.type === 'alarm') {
+      var t = /^(\d{1,2}):(\d{2})$/.exec(a.time || '');
+      if (!t || +t[1] > 23 || +t[2] > 59) { return ''; }
+      addAlarm(+t[1], +t[2], DAY_LOGIC.REPEATS.indexOf(a.repeat) >= 0 ? a.repeat : 'once');
+      return 'Alarm set for ' + timeText(+t[1], +t[2]);
+    }
+    if (a.type === 'open') {
+      var hit = apps.filter(function (x) { return x.id === a.app || key(x.name) === key(String(a.app || '')); })[0];
+      if (!hit) { return ''; }
+      setTimeout(function () { wake(); openApp(hit); }, 600);
+      return 'Opening ' + hit.name;
+    }
+    if (a.type === 'volume' && audio && isFinite(Number(a.level))) { setVolume(Number(a.level)); return 'Volume ' + audio.get(); }
+    if (a.type === 'sleep') { startSleep(); return 'Sleep mode'; }
+    return '';
+  }
+
+  /* ---------- drawing the panel ---------- */
   function arrow(dir) {
     return '<svg class="arrow ' + dir + '" viewBox="0 0 22 22"><path d="' +
       (dir === 'l' ? 'M14 3 6 11l8 8' : 'M8 3l8 8-8 8') + '"/></svg>';
   }
-  function drawSettings() {
+  function drawPanel() {
     var box = $('opts');
+    rows = page.rows();
+    optPos = clamp(optPos, 0, rows.length - 1);
     box.textContent = '';
-    optNodes = OPTIONS.map(function (o, i) {
-      var n = el('div', 'opt' + (o.gap ? ' gap' : '') + (i === optPos ? ' on' : ''), o.label);
-      if (!o.run) {
-        var v = el('span', 'val', o.text ? (S[o.text] || 'Not set') : o.value());
-        if (!o.text) { v.insertAdjacentHTML('afterbegin', arrow('l')); v.insertAdjacentHTML('beforeend', arrow('r')); }
+    $('paneltitle').textContent = page.title;
+    optNodes = rows.map(function (o, i) {
+      var tick = typeof o.done === 'boolean';
+      var n = el('div', 'opt' + (o.gap ? ' gap' : '') + (tick ? ' task' : '') + (o.done ? ' done' : '') + (i === optPos ? ' on' : ''));
+      if (tick) { n.insertAdjacentHTML('beforeend', '<svg class="box" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/><path class="tick" d="M7 12l4 4 7-8"/></svg>'); }
+      n.appendChild(el('span', 'label', o.label));
+      if (o.value || o.field) {
+        var v = el('span', 'val', o.value ? o.value() : S[o.field] || 'Not set');
+        if (o.change) { v.insertAdjacentHTML('afterbegin', arrow('l')); v.insertAdjacentHTML('beforeend', arrow('r')); }
         n.appendChild(v);
       }
       box.appendChild(n);
       return n;
     });
-    var cur = OPTIONS[optPos];
-    $('opthint').textContent = (cur.hint || '') + (cur.text ? ' Press OK to type.' : '');
+    var note = page.note && page.note();
+    if (note) { note.classList.add('note'); box.appendChild(note); }
+    var cur = rows[optPos], node = optNodes[optPos], view = $('optview').clientHeight;
+    optScroll = clamp(optScroll, node.offsetTop + node.offsetHeight - view + 8, optPos ? node.offsetTop : 0);
+    box.style.transform = 'translateY(' + -Math.max(0, optScroll) + 'px)';
+    $('opthint').textContent = (cur.hint || '') + (cur.input ? ' Press OK to type.' : '');
   }
-  function openSettings(field) {
-    optPos = 0;
-    OPTIONS.forEach(function (o, i) { if (field && o.text === field) { optPos = i; } });
+  function redraw() { if (screen === 'settings' && !editing) { drawPanel(); } }
+  function openPage(p, pos) {
+    page = p;
+    optPos = pos || 0;
+    optScroll = 0;
+    if (screen === 'library') { $('library').className = 'hidden'; }
     screen = 'settings';
     camera(-130, 0, .12);
     $('topbar').className = 'hidden';
     $('settings').className = '';
-    drawSettings();
+    if (p.open) { p.open(); }
+    drawPanel();
   }
-  function closeSettings() {
+  function openSettings(field) {
+    if (field === 'city') { openPage(LOOK, 1); } else { openPage(SETTINGS); }
+  }
+  function closePanel() {
     screen = 'home';
     $('settings').className = 'hidden';
     $('topbar').className = '';
     paintHome();
   }
+  function goBack() {
+    var from = page.title;
+    if (!page.back) { closePanel(); return; }
+    openPage(page.back);
+    rows.forEach(function (o, i) { if (o.label === from) { optPos = i; } });
+    drawPanel();
+  }
   function startEdit() {
-    var o = OPTIONS[optPos], input = el('input');
+    var o = rows[optPos], input = el('input'), val = optNodes[optPos].querySelector('.val');
     input.type = 'text';
-    input.maxLength = 40;
-    input.value = S[o.text] || '';
-    optNodes[optPos].querySelector('.val').style.display = 'none';
+    input.maxLength = o.input.long ? 500 : 80;
+    input.value = o.input.value || '';
+    if (val) { val.style.display = 'none'; }
     optNodes[optPos].appendChild(input);
     editing = { input: input, opt: o };
     input.focus();
     input.select();                                // typing replaces the old text
+    tellPhone();
   }
   function endEdit(keep) {
     var e = editing;
     editing = null;
-    if (keep) {
-      S[e.opt.text] = e.input.value.trim();
-      save();
-      e.opt.after();
-    }
     e.input.blur();
-    drawSettings();
+    if (keep) { e.opt.input.save(e.input.value.trim()); }
+    if (screen === 'settings') { drawPanel(); }
+    tellPhone();
   }
-  function settingsKey(k) {
-    var o = OPTIONS[optPos];
-    if (k === KEY.BACK || k === KEY.ESC) { closeSettings(); return; }
-    if (k === KEY.UP || k === KEY.DOWN) { optPos = clamp(optPos + (k === KEY.UP ? -1 : 1), 0, OPTIONS.length - 1); }
+  function panelKey(k) {
+    var o = rows[optPos];
+    if (k === KEY.BACK || k === KEY.ESC) { goBack(); return; }
+    if (k === KEY.UP || k === KEY.DOWN) { optPos = clamp(optPos + (k === KEY.UP ? -1 : 1), 0, rows.length - 1); }
     else if ((k === KEY.LEFT || k === KEY.RIGHT) && o.change) { o.change(k === KEY.LEFT ? -1 : 1); save(); }
-    drawSettings();
+    drawPanel();
   }
-  function settingsOk() {
-    var o = OPTIONS[optPos];
-    if (o.text) { startEdit(); }
-    else if (o.run) { o.run(); }
-    else { o.change(1); save(); drawSettings(); }
+  function panelOk() {
+    var o = rows[optPos];
+    if (o.input) { startEdit(); }
+    else if (o.run) { o.run(); redraw(); }
+    else { o.change(1); save(); drawPanel(); }
+  }
+
+  /* ---------- sleep mode: stays on, nearly black, only the time and the weather ---------- */
+  var sleeping = false, DIM = [.1, .17, .3, .5];
+  function screenGuard(on) {                       // ask the TV not to start its own screensaver over this
+    try {
+      var c = webapis.appcommon;
+      c.setScreenSaver(on ? c.AppCommonScreenSaverState.SCREEN_SAVER_OFF : c.AppCommonScreenSaverState.SCREEN_SAVER_ON, function () {}, function () {});
+    } catch (e) {}
+  }
+  var sleepMinute = -1;
+  function paintSleep() {
+    var d = new Date();
+    $('sleeptime').textContent = clockText(d.getHours(), d.getMinutes());
+    $('sleepsky').textContent = weatherText.indexOf('°') > 0 ? weatherText.split(' in ')[0] : '';
+    $('sleepview').style.opacity = DIM[clamp(S.dim, 0, DIM.length - 1)];
+    if (d.getMinutes() !== sleepMinute) {          // never lights the same spot all night
+      sleepMinute = d.getMinutes();
+      $('sleepview').style.transform = 'translate(' + (Math.random() * 500 - 250).toFixed(0) + 'px,' + (Math.random() * 300 - 150).toFixed(0) + 'px)';
+    }
+  }
+  function startSleep() {
+    if (editing) { endEdit(false); }
+    if (screen === 'settings') { closePanel(); }
+    saverOn = false;
+    sleeping = true;
+    screenGuard(true);
+    toast('Up and down change the brightness. OK wakes NewOS.');
+    tick();
+    tellPhone();
+  }
+  function wake() {
+    if (saverOn) { hideSaver(); }
+    if (!sleeping) { return; }
+    sleeping = false;
+    screenGuard(false);
+    tick();
+    tellPhone();
+  }
+
+  /* ---------- ringing ---------- */
+  var ringing = null, sound = null, soundTimer = null, ringEnd = null, quiet = null;
+  function chime() {
+    try {
+      if (!sound) { sound = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (sound.resume) { sound.resume(); }
+      [784, 988, 1175].forEach(function (f, i) {
+        var o = sound.createOscillator(), g = sound.createGain(), t = sound.currentTime + i * .18;
+        o.frequency.value = f;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(.4, t + .02);
+        g.gain.exponentialRampToValueAtTime(.001, t + .9);
+        o.connect(g); g.connect(sound.destination);
+        o.start(t); o.stop(t + 1);
+      });
+    } catch (e) {}
+  }
+  function ring(what) {
+    stopRing();
+    ringing = S.ringing = what;
+    save();
+    var d = new Date();
+    $('ringtime').textContent = what.kind === 'timer' ? 'Time’s up' : timeText(d.getHours(), d.getMinutes());
+    $('ringlabel').textContent = what.label;
+    $('ringkeys').textContent = what.kind === 'timer' ? 'Press OK to stop' : 'Press OK to stop, or any arrow to snooze for 9 minutes';
+    $('ring').className = '';
+    quiet = what.quiet || null;
+    if (audio && !quiet && (audio.muted() || audio.get() < 12)) {   // an alarm nobody hears is no alarm
+      quiet = what.quiet = { level: audio.get(), mute: audio.muted() };
+      save();
+      setVolume(20);
+    }
+    chime();
+    soundTimer = setInterval(chime, 1600);
+    ringEnd = setTimeout(stopRing, 5 * MIN);
+  }
+  function stopRing(snooze) {
+    if (!ringing) { return; }
+    clearInterval(soundTimer); clearTimeout(ringEnd);
+    if (snooze === true && ringing.kind === 'alarm') { S.snooze = Date.now() + 9 * MIN; toast('Snoozing for 9 minutes'); }
+    ringing = S.ringing = null;
+    if (quiet && audio) { audio.set(quiet.level); audio.mute(quiet.mute); quiet = null; }
+    $('ring').className = 'hidden';
+    save();
+    planSystemAlarms();
+  }
+  function second() {                              // once a second
+    var now = Date.now(), d = DAY_LOGIC.due(S, now), keep = DAY_LOGIC.today(S.tasks, now);
+    if (keep.length !== S.tasks.length) { S.tasks = keep; planChanged(); }
+    if (d.changed) {
+      planChanged();
+      if (d.ring) { ring(d.ring); }
+      if (d.missed.length) { toast('Missed while NewOS was closed: ' + d.missed.join(', ')); }
+    }
+    if (S.timer) { paintToday(); if (page === TODAY) { redraw(); } }
+  }
+  /* Also ask the TV to open NewOS when something is due, in case another app is on screen.
+     Set a few seconds late: when NewOS is already open it rings by itself and cancels this. */
+  function planSystemAlarms() {
+    if (!ON_TV) { return; }
+    try {
+      var me = tizen.application.getCurrentApplication().appInfo.id;
+      tizen.alarm.removeAll();
+      S.alarms.filter(function (a) { return a.on; }).map(function (a) { return a.next; })
+        .concat(S.snooze || 0, S.timer ? S.timer.end : 0).forEach(function (t) {
+          if (t > Date.now()) { tizen.alarm.add(new tizen.AlarmAbsolute(new Date(t + 5000)), me); }
+        });
+    } catch (e) {}
+  }
+
+  /* ---------- the phone ---------- */
+  var link = null, boot = '', heard = {}, telling = null, sent = 0;
+  function linkOn() {
+    linkOff();
+    boot = NEWOS_LINK.newCode(9);                  // a recording of an old message can't be played back later
+    heard = {};
+    link = NEWOS_LINK.connect(S.link, 'tv', fromPhone, tellPhone);
+  }
+  function linkOff() { if (link) { link.send({ type: 'bye' }); link.close(); link = null; } }
+  function tellPhone() {                           // at most about three times a second
+    if (!link || telling) { return; }
+    telling = setTimeout(function () {
+      telling = null;
+      if (!link || document.hidden) { return; }
+      link.send({ type: 'state', boot: boot, n: ++sent, clock24: !!S.clock24, tasks: S.tasks, alarms: S.alarms,
+        timer: S.timer ? S.timer.end - Date.now() : 0, volume: audio ? audio.get() : null, mute: audio ? audio.muted() : false,
+        sleeping: sleeping, ringing: ringing ? ringing.label : '', typing: editing ? editing.opt.label : '',
+        ai: !!S.aiKey, thinking: thinking, answer: answer, apps: apps.map(function (a) { return { id: a.id, name: a.name }; }) });
+    }, 300);
+  }
+  var PHONE_KEYS = { up: KEY.UP, down: KEY.DOWN, left: KEY.LEFT, right: KEY.RIGHT, ok: KEY.OK, back: KEY.BACK };
+  function fromPhone(m) {
+    if (m.type === 'hello') { tellPhone(); return; }
+    if (m.boot !== boot || typeof m.from !== 'string' || !(m.n > (heard['$' + m.from] || 0))) { return; }
+    heard['$' + m.from] = m.n;
+    lastKey = Date.now();
+    if (m.type === 'key' && PHONE_KEYS.hasOwnProperty(m.key)) {
+      keyDown(PHONE_KEYS[m.key]);
+      if (m.key === 'ok') { keyUp(); }
+    }
+    else if (m.type === 'home') { goHome(); }
+    else if (m.type === 'text' && editing) { editing.input.value = String(m.text || '').slice(0, 500); endEdit(true); }
+    else if (m.type === 'do') { var did = act(m.what); if (did) { toast(did); } }
+    else if (m.type === 'tick') { toggleTask(m.id); }
+    else if (m.type === 'alarm') { flipAlarm(m.id); }
+    else if (m.type === 'remove' && (m.list === 'tasks' || m.list === 'alarms')) { removeFrom(m.list, m.id); }
+    else if (m.type === 'stoptimer') { stopTimer(); }
+    else if (m.type === 'mute' && audio) { audio.mute(!audio.muted()); }
+    else if (m.type === 'wake') { wake(); }
+    else if (m.type === 'ask') { ask(m.text); }
+    else if (m.type === 'aikey') { setKey(String(m.text || '').slice(0, 300)); toast('Assistant key saved'); }
+    redraw();
+    tellPhone();
+  }
+  function goHome() {
+    if (ringing) { stopRing(); }
+    wake();
+    if (editing) { endEdit(false); }
+    if (screen === 'library') { $('library').className = 'hidden'; screen = 'home'; }
+    if (screen === 'settings') { closePanel(); }
+    if (showingDays) { closeForecast(); }
+    at = { zone: 'apps', i: 0 };
+    paintHome();
   }
 
   /* ---------- screensaver ---------- */
@@ -554,43 +996,55 @@
   function pressOk() {
     if (screen === 'home') { var z = zones[at.zone][at.i]; if (z) { z.open(); } }
     else if (screen === 'library') { var l = lib[libPos]; if (l && l.open) { l.open(); } else if (l) { openApp(l.app); } }
-    else { settingsOk(); }
+    else { panelOk(); }
   }
-  document.addEventListener('keydown', function (ev) {
-    var k = ev.keyCode;
+  function keyDown(k) {                            // true when the key was ours
     lastKey = Date.now();
-    if (saverOn) { hideSaver(); swallow = k === KEY.OK; ev.preventDefault(); return; }
+    var ours = [KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN, KEY.OK, KEY.BACK, KEY.ESC].indexOf(k) >= 0;
+    if (ringing) {
+      if (okDown || swallow || !ours) { return ours; }
+      stopRing([KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN].indexOf(k) >= 0);
+      swallow = k === KEY.OK;
+      return true;
+    }
+    if (sleeping) {
+      if (k === KEY.UP || k === KEY.DOWN) { S.dim = clamp(S.dim + (k === KEY.UP ? 1 : -1), 0, DIM.length - 1); save(); paintSleep(); }
+      else if (ours && !swallow && k !== KEY.LEFT && k !== KEY.RIGHT) { wake(); swallow = k === KEY.OK; }
+      return ours;
+    }
+    if (saverOn) { hideSaver(); swallow = k === KEY.OK; return true; }
     if (editing) {
-      if (k === KEY.OK || k === KEY.IME_DONE) { endEdit(true); swallow = k === KEY.OK; ev.preventDefault(); }
-      else if (k === KEY.BACK || k === KEY.ESC || k === KEY.IME_CANCEL) { endEdit(false); ev.preventDefault(); }
-      return;                                      // everything else goes to the keyboard
+      if (k === KEY.OK || k === KEY.IME_DONE) { endEdit(true); swallow = k === KEY.OK; return true; }
+      if (k === KEY.BACK || k === KEY.ESC || k === KEY.IME_CANCEL) { endEdit(false); return true; }
+      return false;                                // everything else goes to the keyboard
     }
     if (k === KEY.OK) {                            // OK acts on release, so it can also be held
-      ev.preventDefault();
-      if (okDown || swallow) { return; }
+      if (okDown || swallow) { return true; }
       okDown = true;
-      if (screen === 'library') {
-        okTimer = setTimeout(function () { okTimer = null; okDown = false; swallow = true; togglePin(); }, HOLD_MS);
-      }
-      return;
+      var hold = screen === 'library' ? togglePin : screen === 'settings' && rows[optPos].hold;
+      if (hold) { okTimer = setTimeout(function () { okTimer = null; okDown = false; swallow = true; hold(); }, HOLD_MS); }
+      return true;
     }
-    if ([KEY.LEFT, KEY.RIGHT, KEY.UP, KEY.DOWN, KEY.BACK, KEY.ESC].indexOf(k) < 0) { return; }
-    ev.preventDefault();
+    if (!ours) { return false; }
     clearTimeout(okTimer); okDown = false;
     if (screen === 'home') { homeKey(k); }
     else if (screen === 'library') { libraryKey(k); }
-    else { settingsKey(k); }
-  });
-  document.addEventListener('keyup', function (ev) {
-    if (ev.keyCode !== KEY.OK) { return; }
+    else { panelKey(k); }
+    return true;
+  }
+  function keyUp() {
     clearTimeout(okTimer);
-    var act = okDown && !swallow;
+    var go = okDown && !swallow;
     okDown = false; swallow = false;
-    if (act) { pressOk(); }
-  });
+    if (go) { pressOk(); }
+  }
+  document.addEventListener('keydown', function (ev) { if (keyDown(ev.keyCode)) { ev.preventDefault(); } });
+  document.addEventListener('keyup', function (ev) { if (ev.keyCode === KEY.OK) { keyUp(); } });
   document.addEventListener('visibilitychange', function () {
     clearTimeout(okTimer); okDown = false; swallow = false; lastKey = Date.now();
-    if (!document.hidden) { hideSaver(); tick(); loadWeather(); }
+    if (document.hidden) { if (link) { link.send({ type: 'bye' }); } return; }
+    hideSaver(); tick(); second(); loadWeather();
+    if (S.link) { linkOn(); }                      // the connection rarely survives being in the background
   });
 
   /* ---------- start ---------- */
@@ -598,6 +1052,7 @@
     list.sort(function (a, b) { return a.name.toLowerCase() < b.name.toLowerCase() ? -1 : 1; });
     everyApp = list;
     apps = tidy(list);
+    tellPhone();
     buildShelf();
     setTimeout(paintHome, 60);                     // the camera settles from the opening view
   }
@@ -622,10 +1077,15 @@
   }
   window.addEventListener('resize', fit);
   fit(); camera(0, 70, .35); tick(); buildTop(); buildSites(); loadWeather(); loadApps();
+  if (S.ringing && Date.now() - S.ringing.at < DAY_LOGIC.LATE) { ring(S.ringing); }   // restarted while ringing
+  second();
+  planSystemAlarms();
+  if (S.link) { linkOn(); }
+  setInterval(second, 1000);
   setInterval(function () {
     tick();
     if (saverOn) { drift(); }
-    else if (S.saverMinutes && !editing && Date.now() - lastKey > S.saverMinutes * 60000) { showSaver(); }
+    else if (S.saverMinutes && !editing && !sleeping && !ringing && Date.now() - lastKey > S.saverMinutes * 60000) { showSaver(); }
   }, 10000);
   setInterval(loadWeather, 30 * 60000);
 })();

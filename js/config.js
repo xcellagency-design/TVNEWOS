@@ -9,6 +9,9 @@ var NEWOS_CONFIG = {
   motion: true,           // 3D camera movement; false if the TV feels slow
   saverMinutes: 5,        // idle minutes before the screensaver (0 = off)
 
+  /* The page your phone opens. It is the phone folder of this project, on GitHub Pages. */
+  phonePage: 'https://xcellagency-design.github.io/TVNEWOS/phone/',
+
   /* The websites under the app shelf. They open in the TV browser. */
   favourites: [
     { name: 'Wikipedia', url: 'https://www.wikipedia.org' },
