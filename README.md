@@ -32,17 +32,19 @@ The Mac and the TV must be on the same Wi-Fi network.
 1. **TV: turn on Developer Mode.** Open **Apps**, press **1 2 3 4 5** on the remote, switch
    Developer mode **On**, and type the Mac's IP address (Mac: System Preferences → Network).
    Then hold the power button until the TV restarts.
-2. **Mac: install Tizen Studio** from developer.tizen.org. In its Package Manager, open
-   **Extension SDK** and install **TV Extensions** and **Samsung Certificate Extension**.
-3. **Connect to the TV.** Open **Device Manager → Remote Device Manager**, add the TV's IP
-   address (TV: Settings → General → Network → Network Status → IP Settings) and switch
-   the connection on.
-4. **Create a certificate.** Open **Certificate Manager**, add a **Samsung** certificate of
-   type **TV**, and sign in with a free Samsung account. Keep the TV connected so its ID is
-   included.
-5. **Import and run.** In Tizen Studio choose **File → Import → Tizen → Tizen Project**,
-   pick this folder, then right-click the project and choose **Run As → Tizen Web
-   Application**. NewOS opens on the TV and gets its own icon.
+2. **Mac: install VS Code and Samsung's Tizen extension.** Samsung has retired Tizen Studio.
+   Samsung lists macOS 12.3 (Monterey) as supported, and asks for Python 2.7 on a Mac.
+   In VS Code open **Extensions**, search **Tizen**, install **Tizen Extension**, then click
+   the **Tizen** icon and choose **Use default path**.
+3. **Connect to the TV.** In the Tizen panel open **Device Manager → Connect a Remote Device
+   → Add Devices**, enter the TV's IP address (TV: Settings → General → Network → Network
+   Status → IP Settings), keep port 26101, and choose **Connect**.
+4. **Create a certificate.** Open **Certificate Manager → Create a new Certificate**, choose
+   **Samsung**, and sign in with a free Samsung account. Keep the TV connected so its ID can
+   be included.
+5. **Build and run.** Open this folder in VS Code and use **Tizen: Build Tizen project**,
+   then **Tizen: Run Tizen application**. This step has not been tried yet with this project;
+   the extension may ask for a project file first.
 6. **Start in NewOS.** On the TV turn on **Settings → General → Smart Features → Autorun
    Last App**, so the TV opens NewOS when it is switched on with NewOS as the last app used.
 
