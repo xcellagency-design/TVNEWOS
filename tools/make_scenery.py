@@ -67,7 +67,8 @@ def lamp(layer, x, y, r, colour):                  # a point of light with a sof
     halo = Image.new('RGBA', layer.size, tuple(int(c) for c in rgb(colour)) + (0,))
     ImageDraw.Draw(halo).ellipse([x - r * 3, y - r * 3, x + r * 3, y + r * 3], fill=tuple(int(c) for c in rgb(colour)) + (150,))
     box = (int(x - r * 8), int(y - r * 8), int(x + r * 8), int(y + r * 8))
-    layer.alpha_composite(halo.crop(box).filter(ImageFilter.GaussianBlur(r * 1.6)), (max(0, box[0]), max(0, box[1])))
+    layer.alpha_composite(halo.crop(box).filter(ImageFilter.GaussianBlur(r * 1.6)), (max(0, box[0]), max(0, box[1])),
+                          (max(0, -box[0]), max(0, -box[1])))
     pale = tuple(int(c * .6 + 255 * .4) for c in rgb(colour))
     ImageDraw.Draw(layer).ellipse([x - r, y - r, x + r, y + r], fill=pale + (255,))
 
@@ -135,7 +136,7 @@ def scene(name):
     strip = strip * (1 - much) + np.array(grey) * much
     fade = np.clip((250 - np.arange(250)) / 95, 0, 1)
     fade = np.repeat((fade * fade * (3 - 2 * fade) * 255)[:, None], W, 1)
-    Image.fromarray(np.dstack([strip, fade]).astype(np.uint8)).save('img/%s-lid.webp' % name, quality=70, method=6, alpha_quality=80)
+    Image.fromarray(np.dstack([strip, fade]).astype(np.uint8)).save('img/%s-lid.webp' % name, quality=70, method=6)
     rng = np.random.default_rng(4)
     layers = 6
     for i in range(layers):
@@ -166,7 +167,8 @@ def scene(name):
         if name == 'xmas' and i == 3:
             christmas_tree(layer)
         flat.paste(layer.convert('RGB'), (0, 0), layer)
-        layer.crop((0, TOP, W, H)).save('img/%s-%d.webp' % (name, i), quality=62, method=6, alpha_quality=70)
+        layer.crop((0, TOP, W, H)).save('img/%s-%d.webp' % (name, i), quality=62, method=6,
+                                             alpha_quality=100 if (name, i) == ('xmas', 3) else 70)
     return flat
 
 
@@ -176,16 +178,18 @@ def small(a):
 
 
 def string_of_lights():                            # two sets of bulbs, so they can blink in turn
-    wire = [Image.new('RGBA', (1920, 84), (0, 0, 0, 0)) for _ in range(2)]
-    n = 0
+    k2, size = 2, (3840, 240)                      # drawn at twice the size for smooth edges
+    bulbs = [Image.new('RGBA', size, (0, 0, 0, 0)) for _ in range(2)]
+    wire, n = Image.new('RGBA', size, (52, 84, 78, 0)), 0
     for k in range(6):
-        pts = [(k * 320 + u * 320, 6 + 4 * 44 * u * (1 - u)) for u in np.linspace(0, 1, 33)]
-        ImageDraw.Draw(wire[0]).line(pts, fill=(14, 34, 36, 255), width=4)
+        pts = [((k * 320 + u * 320) * k2, (6 + 4 * 40 * u * (1 - u)) * k2) for u in np.linspace(0, 1, 33)]
+        ImageDraw.Draw(wire).line(pts, fill=(52, 84, 78, 255), width=5, joint='curve')
         for x, y in pts[2:-1:5]:
-            lamp(wire[n % 2], x, y + 11, 7, BULBS[n % 4])
+            lamp(bulbs[n % 2], x, y + 10 * k2, 7 * k2, BULBS[n % 4])
             n += 1
-    for i in range(2):
-        wire[i].save('img/xmas-lights-%d.webp' % i, quality=60, method=6, alpha_quality=60)
+    wire.alpha_composite(bulbs[0])
+    for i, im in enumerate([wire, bulbs[1]]):
+        im.resize((1920, 120), Image.LANCZOS).save('img/xmas-lights-%d.webp' % i, quality=60, method=6)
 
 
 def firework(i, colour, tip):
@@ -202,7 +206,7 @@ def firework(i, colour, tip):
                 d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v) for v in c) + (int(30 + 225 * u ** 1.6),))
     glow = big.filter(ImageFilter.GaussianBlur(9))
     glow.alpha_composite(big)
-    glow.resize((360, 360), Image.LANCZOS).save('img/firework-%d.webp' % i, quality=45, method=6, alpha_quality=45)
+    glow.resize((360, 360), Image.LANCZOS).save('img/firework-%d.webp' % i, quality=45, method=6, alpha_quality=75)
 
 
 if __name__ == '__main__':

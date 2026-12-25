@@ -3,7 +3,7 @@
 var NEWOS_CONFIG = {
   name: 'NewOS',          // shown at the top of the home screen
   city: '',               // weather city, e.g. 'Chicago'
-  units: 'C',             // 'C' or 'F'
+  units: 'F',             // 'C' or 'F'
   clock24: false,         // true = 18:30, false = 6:30 PM
   scenery: 'auto',        // 'auto' follows the time of day, or 'dawn', 'day', 'dusk', 'night'
   motion: true,           // 3D camera movement; false if the TV feels slow

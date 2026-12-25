@@ -127,9 +127,9 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .newyear #clock { text-shadow: 2px 2px 0 #a97a35, 4px 4px 0 #a97a35, 6px 6px 0 #a97a35, 8px 8px 0 #a97a35, 10px 10px 0 #a97a35, 12px 12px 0 #a97a35, 14px 14px 0 #a97a35, 16px 16px 0 #a97a35, 18px 18px 0 #a97a35; }
 .newyear #libgrid .face { box-shadow: 2px 2px 0 #d8ac56, 4px 4px 0 #d8ac56, 6px 6px 0 #d8ac56, 8px 8px 0 #d8ac56, 10px 10px 0 #d8ac56; }
 .xmas .lid { background-image: url(../img/xmas-lid.webp); }  .xmas .ground { background: linear-gradient(rgba(10,29,38,0), rgb(10,29,38) 45%); }
-#bulbs { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 84px; }
+#bulbs { display: none; position: absolute; left: 0; top: 0; width: 1920px; height: 120px; }
 .xmas #bulbs { display: block; }
-#bulbs i { position: absolute; left: 0; top: 0; width: 1920px; height: 84px; background: url(../img/xmas-lights-0.webp); }
+#bulbs i { position: absolute; left: 0; top: 0; width: 1920px; height: 120px; background: url(../img/xmas-lights-0.webp); }
 #bulbs i + i { background-image: url(../img/xmas-lights-1.webp); animation: blink 3s ease-in-out infinite; }
 @keyframes blink { 50% { opacity: .25; } }
 .fireworks { display: none; left: 0; top: 0; width: 1920px; height: 700px; }
