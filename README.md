@@ -42,9 +42,8 @@ The Mac and the TV must be on the same Wi-Fi network.
 4. **Create a certificate.** Open **Certificate Manager → Create a new Certificate**, choose
    **Samsung**, and sign in with a free Samsung account. Keep the TV connected so its ID can
    be included.
-5. **Build and run.** Open this folder in VS Code and use **Tizen: Build Tizen project**,
-   then **Tizen: Run Tizen application**. This step has not been tried yet with this project;
-   the extension may ask for a project file first.
+5. **Install.** Run `bash tools/install_on_tv.sh TV_IP` in Terminal. It downloads NewOS, signs
+   it with the certificate profile named `NewOS`, installs it and opens it. Run it again to update.
 6. **Start in NewOS.** On the TV turn on **Settings → General → Smart Features → Autorun
    Last App**, so the TV opens NewOS when it is switched on with NewOS as the last app used.
 
