@@ -30,7 +30,7 @@ APP=$(first "$SRC" -maxdepth 2 -name config.xml); APP=$(dirname "$APP")
 [ -f "$APP/config.xml" ] || stop "config.xml is missing from the download"
 
 echo "2. Packaging"
-(cd "$APP" && zip -qrX "$SRC/NewOS.wgt" config.xml index.html icon.png css js img fonts) || stop "packaging failed"
+(cd "$APP" && zip -9qrX "$SRC/NewOS.wgt" config.xml index.html icon.png css js img fonts) || stop "packaging failed"
 
 echo "3. Signing with the certificate profile $PROFILE"
 if [ -n "$PROFILES" ]; then
@@ -75,6 +75,7 @@ fi
 echo; echo "5. Installing (this can take a few minutes)"
 OUT=$("$TZ_TOOL" install -e "$TV:26101" -p "$WORK/NewOS.wgt" </dev/null 2>&1); CODE=$?
 echo "$OUT"
+case "$OUT" in *"failed[116]"*) stop "the TV has no storage left. Delete an app on the TV and run this again";; esac
 if [ $CODE -ne 0 ] || echo "$OUT" | grep -qiE 'fail|error'; then stop "the TV did not accept the app"; fi
 
 echo; echo "6. Opening NewOS"

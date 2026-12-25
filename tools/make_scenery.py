@@ -127,8 +127,7 @@ def scene(name):
     if lr:
         disc = np.clip((lr - dist) * h / 2, 0, 1)
         img += (rgb(lc) - img) * disc[..., None]
-    img += np.random.default_rng(1).normal(0, 2.4, (h, w, 1))      # hides banding on the panel
-    small(img).save('img/%s-sky.jpg' % name, quality=88, optimize=True)
+    small(img).save('img/%s-sky.webp' % name, quality=82, method=6)      # grain.png on top hides banding
     flat = small(img)
     # top strip of the overcast sky, fading out: it hides rain and snow behind the text
     grey, much = ((16, 22, 36), .6) if name in ('night', 'xmas', 'newyear') else ((74, 82, 102), .62)
@@ -136,7 +135,7 @@ def scene(name):
     strip = strip * (1 - much) + np.array(grey) * much
     fade = np.clip((250 - np.arange(250)) / 95, 0, 1)
     fade = np.repeat((fade * fade * (3 - 2 * fade) * 255)[:, None], W, 1)
-    Image.fromarray(np.dstack([strip, fade]).astype(np.uint8)).save('img/%s-lid.webp' % name, quality=88, method=4)
+    Image.fromarray(np.dstack([strip, fade]).astype(np.uint8)).save('img/%s-lid.webp' % name, quality=70, method=6, alpha_quality=80)
     rng = np.random.default_rng(4)
     layers = 6
     for i in range(layers):
@@ -167,7 +166,7 @@ def scene(name):
         if name == 'xmas' and i == 3:
             christmas_tree(layer)
         flat.paste(layer.convert('RGB'), (0, 0), layer)
-        layer.crop((0, TOP, W, H)).save('img/%s-%d.webp' % (name, i), quality=86, method=4)
+        layer.crop((0, TOP, W, H)).save('img/%s-%d.webp' % (name, i), quality=62, method=6, alpha_quality=70)
     return flat
 
 
@@ -186,7 +185,7 @@ def string_of_lights():                            # two sets of bulbs, so they 
             lamp(wire[n % 2], x, y + 11, 7, BULBS[n % 4])
             n += 1
     for i in range(2):
-        wire[i].save('img/xmas-lights-%d.webp' % i, quality=86, method=4)
+        wire[i].save('img/xmas-lights-%d.webp' % i, quality=60, method=6, alpha_quality=60)
 
 
 def firework(i, colour, tip):
@@ -203,7 +202,7 @@ def firework(i, colour, tip):
                 d.ellipse([x - r, y - r, x + r, y + r], fill=tuple(int(v) for v in c) + (int(30 + 225 * u ** 1.6),))
     glow = big.filter(ImageFilter.GaussianBlur(9))
     glow.alpha_composite(big)
-    glow.resize((size, size), Image.LANCZOS).save('img/firework-%d.webp' % i, quality=80, method=4)
+    glow.resize((360, 360), Image.LANCZOS).save('img/firework-%d.webp' % i, quality=45, method=6, alpha_quality=45)
 
 
 if __name__ == '__main__':
@@ -215,5 +214,8 @@ if __name__ == '__main__':
     if 'newyear' in names:
         for i, c in enumerate([('#ffb648', '#fff3cf'), ('#ff5d73', '#ffe3dd'), ('#6fc3ff', '#eefaff')]):
             firework(i, *c)
+    grain = np.random.default_rng(1).normal(0, 1, (128, 128))
+    grain = np.dstack([np.where(grain > 0, 255, 0)] * 3 + [np.clip(np.abs(grain) * 2.2, 0, 6)])
+    Image.fromarray(grain.astype(np.uint8)).save('img/grain.png', optimize=True)
     if 'dusk' in names:
-        pics['dusk'].crop((1000, 180, 1800, 980)).resize((512, 512), Image.LANCZOS).save('icon.png')
+        pics['dusk'].crop((1000, 180, 1800, 980)).resize((512, 512), Image.LANCZOS).quantize(96).save('icon.png', optimize=True)

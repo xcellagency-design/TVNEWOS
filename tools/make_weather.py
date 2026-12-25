@@ -24,7 +24,10 @@ def fbm(w, h, cx, cy, n):
 
 def save(rgb, alpha, name):
     a = np.dstack([rgb, alpha * 255])
-    Image.fromarray(np.clip(a, 0, 255).astype(np.uint8)).save('img/%s.webp' % name, quality=80, method=4)
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    if im.width == 1920:                           # soft shapes: stored at half size, the CSS scales them up
+        im = im.resize((960, im.height // 2), Image.LANCZOS)
+    im.save('img/%s.webp' % name, quality=60, method=6, alpha_quality=60)
 
 
 def clouds(name, lo, w=1920, h=520):

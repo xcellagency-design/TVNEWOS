@@ -27,7 +27,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .clouds { top: 40px; height: 520px; transform-origin: 1100px 560px; }
 .clouds i { width: 4120px; height: 520px; }
 .mist { height: 300px; transform-origin: 1100px 0; }
-.mist i { width: 4120px; height: 300px; background: url(../img/mist.webp); }
+.mist i { width: 4120px; height: 300px; background: url(../img/mist.webp) 0 0 / 1920px 300px; }
 .m1 { top: 530px; }  .m2 { top: 640px; }
 .m1 i { animation-duration: 110s; }  .m2 i { animation-duration: 70s; }
 .fall { top: 0; height: 1180px; transform-origin: 1100px 600px; }
@@ -39,8 +39,8 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .many .sky:after { content: ''; position: absolute; left: 0; top: 0; width: 100%; height: 100%;
   background: rgba(74,82,102,.62); }          /* an overcast sky loses its colour */
 .night.many .sky:after { background: rgba(16,22,36,.6); }
-.few .clouds i { background: url(../img/clouds-few.webp); }
-.many .clouds i { background: url(../img/clouds-many.webp); }
+.few .clouds i { background: url(../img/clouds-few.webp) 0 0 / 1920px 520px; }
+.many .clouds i { background: url(../img/clouds-many.webp) 0 0 / 1920px 520px; }
 .rain .far i { background: url(../img/rain-far.webp); animation-duration: 1.5s; }
 .rain .near i { background: url(../img/rain-near.webp); animation-duration: .8s; }
 .snow .far i { background: url(../img/snow-far.webp); animation: drift 26s linear infinite; }
@@ -59,7 +59,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .still .fall { display: none; }
 
 /* Each scene brings its own surfaces: slab front, top and sides, page colour, clock depth. */
-.dawn .sky { background-image: url(../img/dawn-sky.jpg); }
+.dawn .sky { background-image: url(../img/grain.png), url(../img/dawn-sky.webp); }
 .dawn .r0 { background-image: url(../img/dawn-0.webp); }
 .dawn .r1 { background-image: url(../img/dawn-1.webp); }
 .dawn .r2 { background-image: url(../img/dawn-2.webp); }
@@ -70,7 +70,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .dawn #library, .dawn #settings { background: #171527; }  .dawn #edge { background: #57507c; }
 .dawn #clock { text-shadow: 2px 2px 0 #8b5f6c, 4px 4px 0 #8b5f6c, 6px 6px 0 #8b5f6c, 8px 8px 0 #8b5f6c, 10px 10px 0 #8b5f6c, 12px 12px 0 #8b5f6c, 14px 14px 0 #8b5f6c, 16px 16px 0 #8b5f6c, 18px 18px 0 #8b5f6c; }
 
-.day .sky { background-image: url(../img/day-sky.jpg); }
+.day .sky { background-image: url(../img/grain.png), url(../img/day-sky.webp); }
 .day .r0 { background-image: url(../img/day-0.webp); }
 .day .r1 { background-image: url(../img/day-1.webp); }
 .day .r2 { background-image: url(../img/day-2.webp); }
@@ -81,7 +81,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .day #library, .day #settings { background: #0a2325; }  .day #edge { background: #33686a; }
 .day #clock { text-shadow: 2px 2px 0 #2b6476, 4px 4px 0 #2b6476, 6px 6px 0 #2b6476, 8px 8px 0 #2b6476, 10px 10px 0 #2b6476, 12px 12px 0 #2b6476, 14px 14px 0 #2b6476, 16px 16px 0 #2b6476, 18px 18px 0 #2b6476; }
 
-.dusk .sky { background-image: url(../img/dusk-sky.jpg); }
+.dusk .sky { background-image: url(../img/grain.png), url(../img/dusk-sky.webp); }
 .dusk .r0 { background-image: url(../img/dusk-0.webp); }
 .dusk .r1 { background-image: url(../img/dusk-1.webp); }
 .dusk .r2 { background-image: url(../img/dusk-2.webp); }
@@ -92,7 +92,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .dusk #library, .dusk #settings { background: #120c1e; }  .dusk #edge { background: #5c3b62; }
 .dusk #clock { text-shadow: 2px 2px 0 #702f4c, 4px 4px 0 #702f4c, 6px 6px 0 #702f4c, 8px 8px 0 #702f4c, 10px 10px 0 #702f4c, 12px 12px 0 #702f4c, 14px 14px 0 #702f4c, 16px 16px 0 #702f4c, 18px 18px 0 #702f4c; }
 
-.night .sky { background-image: url(../img/night-sky.jpg); }
+.night .sky { background-image: url(../img/grain.png), url(../img/night-sky.webp); }
 .night .r0 { background-image: url(../img/night-0.webp); }
 .night .r1 { background-image: url(../img/night-1.webp); }
 .night .r2 { background-image: url(../img/night-2.webp); }
@@ -104,7 +104,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .night #clock { text-shadow: 2px 2px 0 #1f3c5c, 4px 4px 0 #1f3c5c, 6px 6px 0 #1f3c5c, 8px 8px 0 #1f3c5c, 10px 10px 0 #1f3c5c, 12px 12px 0 #1f3c5c, 14px 14px 0 #1f3c5c, 16px 16px 0 #1f3c5c, 18px 18px 0 #1f3c5c; }
 
 /* ---------- holidays ---------- */
-.xmas .sky { background-image: url(../img/xmas-sky.jpg); }
+.xmas .sky { background-image: url(../img/grain.png), url(../img/xmas-sky.webp); }
 .xmas .r0 { background-image: url(../img/xmas-0.webp); }
 .xmas .r1 { background-image: url(../img/xmas-1.webp); }
 .xmas .r2 { background-image: url(../img/xmas-2.webp); }
@@ -115,7 +115,7 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .xmas #library, .xmas #settings { background: #0a1d26; }  .xmas #edge { background: #eaf3f7; }
 .xmas #clock { text-shadow: 2px 2px 0 #a3222e, 4px 4px 0 #a3222e, 6px 6px 0 #a3222e, 8px 8px 0 #a3222e, 10px 10px 0 #a3222e, 12px 12px 0 #a3222e, 14px 14px 0 #a3222e, 16px 16px 0 #a3222e, 18px 18px 0 #a3222e; }
 .xmas #libgrid .face { box-shadow: 2px 2px 0 #eaf3f7, 4px 4px 0 #eaf3f7, 6px 6px 0 #eaf3f7, 8px 8px 0 #eaf3f7, 10px 10px 0 #eaf3f7; }
-.newyear .sky { background-image: url(../img/newyear-sky.jpg); }
+.newyear .sky { background-image: url(../img/grain.png), url(../img/newyear-sky.webp); }
 .newyear .r0 { background-image: url(../img/newyear-0.webp); }
 .newyear .r1 { background-image: url(../img/newyear-1.webp); }
 .newyear .r2 { background-image: url(../img/newyear-2.webp); }
@@ -135,10 +135,10 @@ body { font-family: 'Bricolage', 'SamsungOne', Arial, sans-serif; color: #fff; }
 .fireworks { display: none; left: 0; top: 0; width: 1920px; height: 700px; }
 .newyear .fireworks { display: block; }
 .fireworks i { position: absolute; width: 560px; height: 560px; opacity: 0; animation: burst 5.200s ease-out infinite; }
-.f1 { left: 780px; top: -60px; background: url(../img/firework-0.webp); }
-.f2 { left: 330px; top: 170px; background: url(../img/firework-1.webp); animation-delay: 1.300s !important; }
-.f3 { left: 1330px; top: 90px; background: url(../img/firework-2.webp); animation-delay: 2.600s !important; }
-.f4 { left: 500px; top: 120px; background: url(../img/firework-0.webp); animation-delay: 3.900s !important; }
+.f1 { left: 780px; top: -60px; background: url(../img/firework-0.webp) 0 0 / 560px 560px; }
+.f2 { left: 330px; top: 170px; background: url(../img/firework-1.webp) 0 0 / 560px 560px; animation-delay: 1.300s !important; }
+.f3 { left: 1330px; top: 90px; background: url(../img/firework-2.webp) 0 0 / 560px 560px; animation-delay: 2.600s !important; }
+.f4 { left: 500px; top: 120px; background: url(../img/firework-0.webp) 0 0 / 560px 560px; animation-delay: 3.900s !important; }
 @keyframes burst { 0% { opacity: 0; transform: scale(.05); } 6% { opacity: 1; } 30% { opacity: 1; transform: scale(.95); }
   55%, 100% { opacity: 0; transform: scale(1.05) translate3d(0,40px,0); } }
 .still #bulbs i, .still .fireworks i { animation: none; }  .still .f1, .still .f3 { opacity: .8; }
