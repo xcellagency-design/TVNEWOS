@@ -60,7 +60,16 @@ else
   DUID=$("$SDB" -s "$TV:26101" shell 0 getduid </dev/null | tr -d '\r\n ')
   if [ -n "$DUID" ] && grep -qF "$DUID" "$PERMIT"; then echo "permission file: found, and it names this TV"
   else echo "permission file: found, but it does not name this TV"; fi
-  "$SDB" -s "$TV:26101" push "$PERMIT" /home/developer/ </dev/null 2>&1 || echo "permission file: could not be copied to the TV"
+  # The TV names the one folder it accepts files into; /home/developer is refused on retail TVs.
+  DEST=$("$SDB" -s "$TV:26101" capability </dev/null | tr -d '\r' | sed -n 's/^sdk_toolpath://p')
+  DEST="${DEST:-/home/owner/share/tmp/sdk_tools}"
+  OUT=$("$SDB" -s "$TV:26101" push "$PERMIT" "$DEST/" </dev/null 2>&1)
+  echo "$OUT"
+  case "$OUT" in
+    *error*|*cannot*|*"0 file(s) pushed"*) echo "permission file: could NOT be copied to $DEST";;
+    *"1 file(s) pushed"*) echo "permission file: copied to $DEST";;
+    *) echo "permission file: no clear answer from the TV";;
+  esac
 fi
 
 echo; echo "5. Installing (this can take a few minutes)"
